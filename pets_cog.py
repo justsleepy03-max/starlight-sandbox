@@ -318,6 +318,33 @@ def _normalize_user_data(data: dict, user_id: str) -> dict:
     return user_data
 
 
+def _get_expedition_speed_multiplier(pet_name: str | None, unlocked: bool) -> float:
+    if not pet_name:
+        return 1.0
+    if pet_name == "Sunwing Finch":
+        return 0.95
+    if unlocked and pet_name == "Voltlynx":
+        return 0.92
+    return 1.0
+
+
+def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> float:
+    if not pet_name:
+        return 1.0
+    multiplier = 1.0
+    if pet_name == "Glowtail Panther":
+        multiplier *= 1.08
+    elif pet_name == "Starlight Slime":
+        multiplier *= 1.02
+    elif pet_name == "Nebula Dragon":
+        multiplier *= 1.25
+    elif unlocked and pet_name == "Glacifin":
+        multiplier *= 1.05
+    elif unlocked and pet_name == "Aegisdrake":
+        multiplier *= 1.15
+    return multiplier
+
+
 def _pick_from_pool(candidates: list[str], unlocked: bool) -> str:
     if not unlocked:
         filtered = [name for name in candidates if name not in PART_1_PET_NAMES]
@@ -354,6 +381,67 @@ def _roll_hatched_pet(egg_type: str, unlocked: bool) -> str:
         pool = ["Starlight Slime", "Pebble Crab", "Shadow Mouse", "Cinderkit", "Glacifin"]
 
     return _pick_from_pool(pool, unlocked)
+
+
+class MoveEquipView(discord.ui.View):
+    def __init__(self, user_id: str, pet_id: str, unlocked_moves: list[str], equipped_moves: list[str]):
+        super().__init__(timeout=120)
+        self.user_id = user_id
+        self.pet_id = pet_id
+
+        options = []
+        for move in unlocked_moves[:25]:
+            is_equipped = move in equipped_moves
+            options.append(
+                discord.SelectOption(
+                    label=move[:100],
+                    value=move[:100],
+                    description="Equipped" if is_equipped else "Tap to equip/unequip",
+                    default=is_equipped,
+                )
+            )
+
+        select = discord.ui.Select(
+            placeholder=f"Select up to {MAX_EQUIPPED_MOVES} unlocked moves...",
+            min_values=0,
+            max_values=min(MAX_EQUIPPED_MOVES, len(options)),
+            options=options,
+        )
+        select.callback = self.on_select
+        self.add_item(select)
+
+    async def on_select(self, interaction: discord.Interaction):
+        if str(interaction.user.id) != self.user_id:
+            await interaction.response.send_message("❌ This move selector isn't for you.", ephemeral=True)
+            return
+
+        if not part1_unlocked():
+            await interaction.response.send_message(
+                "🔒 Move management unlocks with **Pets Update Part 1** on **Friday, December 4, 2026 at 10:00 AM UTC**.",
+                ephemeral=True,
+            )
+            return
+
+        data = load_pets_data()
+        user_data = _normalize_user_data(data, self.user_id)
+        target_pet = next((p for p in user_data.get("inventory", []) if p.get("pet_id") == self.pet_id), None)
+
+        if not target_pet:
+            await interaction.response.send_message("❌ Could not find that pet in your collection.", ephemeral=True)
+            return
+
+        chosen = [m for m in select.values if m in target_pet.get("unlocked_moves", [])][:MAX_EQUIPPED_MOVES]
+        target_pet["equipped_moves"] = chosen
+        active_pet = user_data.get("active_pet")
+        if isinstance(active_pet, dict) and active_pet.get("pet_id") == target_pet.get("pet_id"):
+            user_data["active_pet"] = target_pet
+
+        save_pets_data(data)
+        moves_display = ", ".join(chosen) if chosen else "None"
+        await interaction.response.send_message(
+            f"✅ Updated **{target_pet['name']}**'s equipped moves ({len(chosen)}/{MAX_EQUIPPED_MOVES}): **{moves_display}**.",
+            ephemeral=True,
+        )
 
 
 class PetsCog(commands.Cog):
@@ -552,6 +640,61 @@ class PetsCog(commands.Cog):
             f"(Lv.{matching_pet['level']})! Its passive buff is now active."
         )
 
+    @app_commands.command(name="pet-moves", description="View and equip moves for one of your pets (Part 1).")
+    async def pet_moves(self, interaction: discord.Interaction, pet_name: str | None = None):
+        if not part1_unlocked():
+            await interaction.response.send_message(
+                "🔒 **Pet Moves** unlock with **Pets Update Part 1** on **Friday, December 4, 2026 at 10:00 AM UTC**!",
+                ephemeral=True,
+            )
+            return
+
+        user_id = str(interaction.user.id)
+        data = load_pets_data()
+        user_data = _normalize_user_data(data, user_id)
+
+        target_pet = None
+        if pet_name:
+            target_pet = next(
+                (p for p in user_data.get("inventory", []) if p["name"].lower() == pet_name.lower()),
+                None,
+            )
+            if not target_pet:
+                await interaction.response.send_message(
+                    f"❌ You don't own a pet named **{pet_name}** in your inventory.",
+                    ephemeral=True,
+                )
+                return
+        else:
+            target_pet = user_data.get("active_pet")
+            if not target_pet:
+                await interaction.response.send_message(
+                    "❌ Equip a pet with `/equip` or pass `pet_name` to manage its moves.",
+                    ephemeral=True,
+                )
+                return
+
+        unlocked_moves = target_pet.get("unlocked_moves", [])
+        equipped_moves = target_pet.get("equipped_moves", [])
+
+        embed = discord.Embed(
+            title=f"✨ {target_pet['name']} — Moves (Lv.{target_pet['level']})",
+            color=discord.Color.blurple(),
+        )
+        embed.add_field(
+            name=f"Equipped ({len(equipped_moves)}/{MAX_EQUIPPED_MOVES})",
+            value=", ".join(equipped_moves) if equipped_moves else "None",
+            inline=False,
+        )
+        embed.add_field(
+            name=f"Unlocked ({len(unlocked_moves)})",
+            value=", ".join(unlocked_moves) if unlocked_moves else f"Unlocks every {MOVE_UNLOCK_INTERVAL} levels",
+            inline=False,
+        )
+
+        view = MoveEquipView(user_id, target_pet["pet_id"], unlocked_moves, equipped_moves) if unlocked_moves else None
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+
     @app_commands.command(name="expedition", description="Send your active pet out on a timed adventure for coins and loot!")
     async def expedition(self, interaction: discord.Interaction, expedition_type: str):
         user_id = str(interaction.user.id)
@@ -584,10 +727,9 @@ class PetsCog(commands.Cog):
             return
 
         base_duration = exp_table[expedition_type]["duration"]
-
-        # Apply expedition speed passive buff (-5% duration)
-        if active_pet.get("name") == "Sunwing Finch":
-            base_duration = int(base_duration * 0.95)
+        speed_mult = _get_expedition_speed_multiplier(active_pet.get("name"), unlocked)
+        if speed_mult != 1.0:
+            base_duration = max(60, int(base_duration * speed_mult))
 
         finish_time = time.time() + base_duration
         user_data["expedition"] = {
@@ -697,13 +839,7 @@ class PetsCog(commands.Cog):
 
         # Apply coin bonuses from active pet buffs
         if active_pet:
-            active_name = active_pet.get("name")
-            if active_name == "Glowtail Panther":
-                coins_earned = int(coins_earned * 1.08)
-            elif active_name == "Starlight Slime":
-                coins_earned = int(coins_earned * 1.02)
-            elif active_name == "Nebula Dragon":
-                coins_earned = int(coins_earned * 1.25)
+            coins_earned = int(coins_earned * _get_expedition_coin_multiplier(active_pet.get("name"), unlocked))
 
         player = get_player(user_id)
         player["wallet"] = player.get("wallet", 0) + coins_earned
