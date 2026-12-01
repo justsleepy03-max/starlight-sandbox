@@ -401,14 +401,14 @@ class MoveEquipView(discord.ui.View):
                 )
             )
 
-        select = discord.ui.Select(
+        self.select = discord.ui.Select(
             placeholder=f"Select up to {MAX_EQUIPPED_MOVES} unlocked moves...",
             min_values=0,
             max_values=min(MAX_EQUIPPED_MOVES, len(options)),
             options=options,
         )
-        select.callback = self.on_select
-        self.add_item(select)
+        self.select.callback = self.on_select
+        self.add_item(self.select)
 
     async def on_select(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
@@ -430,7 +430,7 @@ class MoveEquipView(discord.ui.View):
             await interaction.response.send_message("❌ Could not find that pet in your collection.", ephemeral=True)
             return
 
-        chosen = [m for m in select.values if m in target_pet.get("unlocked_moves", [])][:MAX_EQUIPPED_MOVES]
+        chosen = [m for m in self.select.values if m in target_pet.get("unlocked_moves", [])][:MAX_EQUIPPED_MOVES]
         target_pet["equipped_moves"] = chosen
         active_pet = user_data.get("active_pet")
         if isinstance(active_pet, dict) and active_pet.get("pet_id") == target_pet.get("pet_id"):
@@ -575,8 +575,17 @@ class PetsCog(commands.Cog):
         )
         await interaction.response.send_message(embed=embed)
 
-    @app_commands.command(name="pets", description="View your pet collection and active companion.")
-    async def pets(self, interaction: discord.Interaction):
+    @app_commands.command(name="pets", description="View your pet collection, active companion, or manage moves.")
+    @app_commands.describe(
+        pet_name="Optional pet name when managing moves (defaults to active pet)",
+        manage_moves="Open the move equip selector for Part 1 (from Dec 4, 10:00 UTC)",
+    )
+    async def pets(
+        self,
+        interaction: discord.Interaction,
+        pet_name: str | None = None,
+        manage_moves: bool = False,
+    ):
         user_id = str(interaction.user.id)
         data = load_pets_data()
         user_data = _normalize_user_data(data, user_id)
@@ -584,6 +593,57 @@ class PetsCog(commands.Cog):
         inventory = user_data.get("inventory", [])
         active_pet = user_data.get("active_pet")
         moves_unlocked = part1_unlocked()
+
+        if manage_moves:
+            if not moves_unlocked:
+                await interaction.response.send_message(
+                    "🔒 **Pet Moves** unlock with **Pets Update Part 1** on **Friday, December 4, 2026 at 10:00 AM UTC**!",
+                    ephemeral=True,
+                )
+                return
+
+            target_pet = None
+            if pet_name:
+                target_pet = next(
+                    (p for p in inventory if p["name"].lower() == pet_name.lower()),
+                    None,
+                )
+                if not target_pet:
+                    await interaction.response.send_message(
+                        f"❌ You don't own a pet named **{pet_name}** in your inventory.",
+                        ephemeral=True,
+                    )
+                    return
+            else:
+                target_pet = active_pet
+                if not target_pet:
+                    await interaction.response.send_message(
+                        "❌ Equip a pet with `/equip` or pass `pet_name` to manage its moves.",
+                        ephemeral=True,
+                    )
+                    return
+
+            unlocked_moves = target_pet.get("unlocked_moves", [])
+            equipped_moves = target_pet.get("equipped_moves", [])
+
+            move_embed = discord.Embed(
+                title=f"✨ {target_pet['name']} — Moves (Lv.{target_pet['level']})",
+                color=discord.Color.blurple(),
+            )
+            move_embed.add_field(
+                name=f"Equipped ({len(equipped_moves)}/{MAX_EQUIPPED_MOVES})",
+                value=", ".join(equipped_moves) if equipped_moves else "None",
+                inline=False,
+            )
+            move_embed.add_field(
+                name=f"Unlocked ({len(unlocked_moves)})",
+                value=", ".join(unlocked_moves) if unlocked_moves else f"Unlocks every {MOVE_UNLOCK_INTERVAL} levels",
+                inline=False,
+            )
+
+            view = MoveEquipView(user_id, target_pet["pet_id"], unlocked_moves, equipped_moves) if unlocked_moves else None
+            await interaction.response.send_message(embed=move_embed, view=view, ephemeral=True)
+            return
 
         embed = discord.Embed(title=f"🐾 {interaction.user.display_name}'s Pet Collection", color=discord.Color.blurple())
 
@@ -639,61 +699,6 @@ class PetsCog(commands.Cog):
             f"✅ Successfully equipped **{matching_pet['name']}** "
             f"(Lv.{matching_pet['level']})! Its passive buff is now active."
         )
-
-    @app_commands.command(name="pet-moves", description="View and equip moves for one of your pets (Part 1).")
-    async def pet_moves(self, interaction: discord.Interaction, pet_name: str | None = None):
-        if not part1_unlocked():
-            await interaction.response.send_message(
-                "🔒 **Pet Moves** unlock with **Pets Update Part 1** on **Friday, December 4, 2026 at 10:00 AM UTC**!",
-                ephemeral=True,
-            )
-            return
-
-        user_id = str(interaction.user.id)
-        data = load_pets_data()
-        user_data = _normalize_user_data(data, user_id)
-
-        target_pet = None
-        if pet_name:
-            target_pet = next(
-                (p for p in user_data.get("inventory", []) if p["name"].lower() == pet_name.lower()),
-                None,
-            )
-            if not target_pet:
-                await interaction.response.send_message(
-                    f"❌ You don't own a pet named **{pet_name}** in your inventory.",
-                    ephemeral=True,
-                )
-                return
-        else:
-            target_pet = user_data.get("active_pet")
-            if not target_pet:
-                await interaction.response.send_message(
-                    "❌ Equip a pet with `/equip` or pass `pet_name` to manage its moves.",
-                    ephemeral=True,
-                )
-                return
-
-        unlocked_moves = target_pet.get("unlocked_moves", [])
-        equipped_moves = target_pet.get("equipped_moves", [])
-
-        embed = discord.Embed(
-            title=f"✨ {target_pet['name']} — Moves (Lv.{target_pet['level']})",
-            color=discord.Color.blurple(),
-        )
-        embed.add_field(
-            name=f"Equipped ({len(equipped_moves)}/{MAX_EQUIPPED_MOVES})",
-            value=", ".join(equipped_moves) if equipped_moves else "None",
-            inline=False,
-        )
-        embed.add_field(
-            name=f"Unlocked ({len(unlocked_moves)})",
-            value=", ".join(unlocked_moves) if unlocked_moves else f"Unlocks every {MOVE_UNLOCK_INTERVAL} levels",
-            inline=False,
-        )
-
-        view = MoveEquipView(user_id, target_pet["pet_id"], unlocked_moves, equipped_moves) if unlocked_moves else None
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @app_commands.command(name="expedition", description="Send your active pet out on a timed adventure for coins and loot!")
     async def expedition(self, interaction: discord.Interaction, expedition_type: str):
