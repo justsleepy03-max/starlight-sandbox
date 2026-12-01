@@ -513,15 +513,18 @@ def _sync_unlocked_area(self, p: dict) -> int:
             unlocked = eligible
             p["unlocked_area"] = unlocked
         return unlocked
-
-    def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
+def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
         current_area = int(p.get("area", 1))
         current_biome = AREA_BIOMES.get(current_area, {}).get("name", "Unknown")
         lines = []
         for a_id in range(1, 16):
             b_name = AREA_BIOMES.get(a_id, {}).get("name", "Unknown")
             req_lvl = AREA_LEVEL_REQUIREMENTS.get(a_id, 1)
-            marker = "📍 " if a_id == current_area else ("✅ " if a_id <= unlocked else "🔒 ")
+            marker = (
+                "📍 "
+                if a_id == current_area
+                else ("✅ " if a_id <= unlocked else "🔒 ")
+            )
             lines.append(f"{marker}**Area {a_id}:** {b_name} *(Lv. {req_lvl}+)*")
 
         embed = discord.Embed(
