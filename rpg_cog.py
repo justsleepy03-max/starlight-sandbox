@@ -567,14 +567,14 @@ class RpgCog(commands.Cog):
     def _check_level_up(self, p):
         xp_needed = p["level"] * 250
         messages = []
-while p["xp"] >= xp_needed:
+        while p["xp"] >= xp_needed:
             p["xp"] -= xp_needed
             p["level"] += 1
             p["max_hp"] += 20
             p["hp"] = p["max_hp"]
             messages.append(f"\n🎉 **LEVEL UP!** You reached **Level {p['level']}**! Max HP increased to {p['max_hp']}.")
             xp_needed = p["level"] * 250
-
+            
        current_level = p.get("level", 1)
        current_unlocked = p.get("unlocked_area", p.get("area", 1))
 
