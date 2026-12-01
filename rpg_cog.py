@@ -502,8 +502,7 @@ hardmode_group = app_commands.Group(
         name="hardmode",
         description="High-risk, high-reward hardmode hunts and adventures (Area 13+).",
     )
-
-    def _sync_unlocked_area(self, p: dict) -> int:
+def _sync_unlocked_area(self, p: dict) -> int:
         level = int(p.get("level", 1))
         unlocked = int(p.get("unlocked_area", p.get("area", 1)))
         eligible = 1
