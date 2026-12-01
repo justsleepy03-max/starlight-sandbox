@@ -597,8 +597,21 @@ class RpgCog(commands.Cog):
 
         coin_mult = 1.15 if sword_origin == "crafted" else 1.0
         gathering_mult = 1.25 if armor_origin == "crafted" else 1.0
+return coin_mult, gathering_mult
 
-        return coin_mult, gathering_mult
+    async def execute_mine(self, interaction: discord.Interaction):
+        uid = str(interaction.user.id)
+        p = get_player(uid)
+        if not isinstance(p, dict) or not p:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
+        biome_name = AREA_BIOMES.get(p.get("area", 1), {}).get("name", "Current Biome")
+        biome_drop = AREA_BIOMES.get(p.get("area", 1), {}).get("drop", "ore")
+        ore_qty = 1
+        bonus_qty = 1
+        earned_xp = 25
+
         self._update_quest_progress(p, "mine", ore_qty)
         self._advance_biome_quest(p, "mine", ore_qty)
         level_msg = self._check_level_up(p)
@@ -613,7 +626,6 @@ class RpgCog(commands.Cog):
     @gather_group.command(name="wood", description="Chop wood in your current biome.")
     async def gather_wood(self, interaction: discord.Interaction):
         await self.execute_chop(interaction)
-
     @gather_group.command(name="fish", description="Catch fish in your current biome.")
     async def gather_fish(self, interaction: discord.Interaction):
         await self.execute_fish(interaction)
