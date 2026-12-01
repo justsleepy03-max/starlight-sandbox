@@ -681,7 +681,8 @@ while p["xp"] >= xp_needed:
             f"🔥 **Hardmode Hunt in {biome.get('name', 'Unknown Biome')}**: +🪙 {earned_coins:,}{crafted_tag} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{hp_msg}{level_msg}{low_hp_tip}",
             ephemeral=False,
         )
-@hardmode_group.command(name="adventure", description="Embark on a hardmode adventure in your current biome (Requires Area 14+).")
+
+    @hardmode_group.command(name="adventure", description="Embark on a hardmode adventure in your current biome (Requires Area 14+).")
     async def hardmode_adventure(self, interaction: discord.Interaction):
         uid = str(interaction.user.id)
         p = get_player(uid)
