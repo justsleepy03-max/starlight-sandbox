@@ -41,6 +41,7 @@ class StarlightBot(commands.Bot):
         "release_scheduler_cog",  # Scheduled releases cog (Dec 4, 2026 @ 10:00 AM GMT)
         "admin_cog",  # Added owner-only /wipe command with confirmation & backup!
         "cooldown_cog",  # Global per-command anti-spam cooldowns
+        "events_cog",  # Seasonal events cog (starting with Starlight Winter Festival)
     ]
 
     for ext in extensions:
