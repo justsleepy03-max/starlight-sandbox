@@ -428,12 +428,13 @@ class EconomyView(discord.ui.View):
     @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, custom_id="econ_withdraw")
     async def withdraw_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(EconomyAmountModal(self.cog, self.user_id, "withdraw", self))
-   class HelpView(discord.ui.View):
+
+
+class HelpView(discord.ui.View):
     def __init__(self, cog, user_id):
         super().__init__(timeout=120)
         self.cog = cog
         self.user_id = user_id
-
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message("❌ This help menu doesn't belong to you!", ephemeral=True)
