@@ -137,8 +137,16 @@ def _format_cooldown(remaining_seconds: int) -> str:
     return f"{mins}m {secs}s"
 
 
+def _ensure_player(uid: str) -> dict | None:
+    player = get_player(uid)
+    return player if isinstance(player, dict) and player else None
+
+
 def _get_event_state(player: dict) -> dict:
     ce = player.setdefault("christmas_event", {})
+    if not isinstance(ce, dict):
+        ce = {}
+        player["christmas_event"] = ce
     ce.setdefault("snowflakes", 0)
     if not isinstance(ce.get("advent_claimed"), list):
         ce["advent_claimed"] = []
@@ -150,7 +158,7 @@ def _get_event_state(player: dict) -> dict:
 
 
 def _owned_christmas_gear(player: dict) -> list[str]:
-    inv = player.get("inventory", {})
+    inv = player.get("inventory", {}) if isinstance(player.get("inventory"), dict) else {}
     ce = _get_event_state(player)
     purchased = ce.get("purchased_items", {})
     owned = []
@@ -198,14 +206,15 @@ def _advent_reward_for_day(day: int) -> dict:
         return {"snowflakes": 100, "coins": 2500, "egg_key": "celestial egg", "egg_label": "Celestial Egg"}
     if is_milestone:
         return {"snowflakes": 45 + day, "coins": 800, "egg_key": "golden egg", "egg_label": "Golden Egg"}
-        return {"snowflakes": 20 + day * 2, "coins": 250 + day * 25, "egg_key": None, "egg_label": None}
+    return {"snowflakes": 20 + day * 2, "coins": 250 + day * 25, "egg_key": None, "egg_label": None}
 
 
-def build_event_hub_embed(user: discord.abc.User, player: dict) -> discord.Embed:
-    ce = _get_event_state(player)
+def build_event_hub_embed(user: discord.abc.User, player: dict | None) -> discord.Embed:
+    safe_player = player if isinstance(player, dict) else {}
+    ce = _get_event_state(safe_player)
     now_dt = datetime.now(timezone.utc)
     active = is_event_active(now_dt)
-    bonuses = _active_christmas_bonuses(player)
+    bonuses = _active_christmas_bonuses(safe_player)
 
     status_text = (
         f"🟢 Active until **{EVENT_END_UTC.strftime('%b %d, %Y')}**"
@@ -309,7 +318,11 @@ class ChristmasGearEquipView(discord.ui.View):
             return
 
         choice = interaction.data["values"][0]
-        player = get_player(self.uid)
+        player = _ensure_player(self.uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         equipment = player.setdefault("equipment", {"sword": None, "armor": None, "horse": None, "pet": None})
 
         if choice == "unequip_all":
@@ -369,7 +382,11 @@ class SnowflakeShopSelect(discord.ui.Select):
             return
 
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         ce = _get_event_state(player)
         purchased = ce["purchased_items"]
         bought_count = int(purchased.get(choice_key, 0))
@@ -445,7 +462,11 @@ class EventHubView(discord.ui.View):
 
         day = now_dt.day
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         ce = _get_event_state(player)
         claimed = ce["advent_claimed"]
 
@@ -490,7 +511,11 @@ class EventHubView(discord.ui.View):
             return
 
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         ce = _get_event_state(player)
         now_ts = int(time.time())
         last_ts = int(ce.get("daily_hunt_ts", 0) or 0)
@@ -543,7 +568,11 @@ class EventHubView(discord.ui.View):
             return
 
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         bonuses = _active_christmas_bonuses(player)
         effective_cd = max(60, int(FROST_BOSS_COOLDOWN * (1.0 - bonuses["cd_reduction"])))
 
@@ -594,7 +623,11 @@ class EventHubView(discord.ui.View):
             return
 
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
+        if not player:
+            await interaction.response.send_message("❌ No RPG profile found yet.", ephemeral=True)
+            return
+
         owned = _owned_christmas_gear(player)
         if not owned:
             await interaction.response.send_message(
@@ -628,7 +661,7 @@ class ShopEventLaunchButton(discord.ui.Button):
             return
 
         uid = str(interaction.user.id)
-        player = get_player(uid)
+        player = _ensure_player(uid)
         embed = build_event_hub_embed(interaction.user, player)
         await interaction.response.send_message(embed=embed, view=EventHubView(), ephemeral=True)
 
