@@ -567,8 +567,7 @@ class RpgCog(commands.Cog):
     def _check_level_up(self, p):
         xp_needed = p["level"] * 250
         messages = []
-
-        while p["xp"] >= xp_needed:
+while p["xp"] >= xp_needed:
             p["xp"] -= xp_needed
             p["level"] += 1
             p["max_hp"] += 20
@@ -597,7 +596,8 @@ class RpgCog(commands.Cog):
 
         coin_mult = 1.15 if sword_origin == "crafted" else 1.0
         gathering_mult = 1.25 if armor_origin == "crafted" else 1.0
-return coin_mult, gathering_mult
+
+        return coin_mult, gathering_mult
 
     async def execute_mine(self, interaction: discord.Interaction):
         uid = str(interaction.user.id)
@@ -626,6 +626,7 @@ return coin_mult, gathering_mult
     @gather_group.command(name="wood", description="Chop wood in your current biome.")
     async def gather_wood(self, interaction: discord.Interaction):
         await self.execute_chop(interaction)
+
     @gather_group.command(name="fish", description="Catch fish in your current biome.")
     async def gather_fish(self, interaction: discord.Interaction):
         await self.execute_fish(interaction)
@@ -720,4 +721,4 @@ return coin_mult, gathering_mult
 
 
 async def setup(bot):
-    await bot.add_cog(RpgCog(bot))        
+    await bot.add_cog(RpgCog(bot))
