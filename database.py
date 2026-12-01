@@ -15,6 +15,14 @@ DEFAULT_EQUIPMENT = {
     "pet": None,
 }
 
+DEFAULT_CHRISTMAS_EVENT = {
+    "snowflakes": 0,
+    "advent_claimed": [],
+    "daily_hunt_ts": 0,
+    "boss_kills": 0,
+    "purchased_items": {},
+}
+
 
 def load_data():
     if not os.path.exists(DATA_FILE):
@@ -62,6 +70,24 @@ def ensure_player_defaults(player):
         for slot, default_val in DEFAULT_EQUIPMENT.items():
             player["equipment"].setdefault(slot, default_val)
 
+    if not isinstance(player.get("christmas_event"), dict):
+        player["christmas_event"] = {
+            "snowflakes": 0,
+            "advent_claimed": [],
+            "daily_hunt_ts": 0,
+            "boss_kills": 0,
+            "purchased_items": {},
+        }
+    else:
+        ce = player["christmas_event"]
+        ce.setdefault("snowflakes", 0)
+        if not isinstance(ce.get("advent_claimed"), list):
+            ce["advent_claimed"] = []
+        ce.setdefault("daily_hunt_ts", 0)
+        ce.setdefault("boss_kills", 0)
+        if not isinstance(ce.get("purchased_items"), dict):
+            ce["purchased_items"] = {}
+
     return player
 
 
@@ -84,6 +110,13 @@ def get_player(user_id):
             "inventory": {},
             "equipment": dict(DEFAULT_EQUIPMENT),
             "cooldowns": {},
+            "christmas_event": {
+                "snowflakes": 0,
+                "advent_claimed": [],
+                "daily_hunt_ts": 0,
+                "boss_kills": 0,
+                "purchased_items": {},
+            },
         })
         save_data(data)
     else:
@@ -125,27 +158,3 @@ def backup_data():
 def wipe_all_players():
     """Backs up current data, resets all player profiles to starter defaults, and returns (count, backup_path)."""
     backup_path = backup_data()
-    data = load_data()
-    wiped_count = 0
-
-    for uid, entry in list(data.items()):
-        if isinstance(entry, dict):
-            data[uid] = ensure_player_defaults({})
-            wiped_count += 1
-
-    save_data(data)
-    return wiped_count, backup_path
-
-
-def wipe_single_player(user_id):
-    """Backs up current data, resets a single player's profile to starter defaults, and returns (found, backup_path)."""
-    backup_path = backup_data()
-    data = load_data()
-    uid = str(user_id)
-
-    if uid not in data or not isinstance(data[uid], dict):
-        return False, backup_path
-
-    data[uid] = ensure_player_defaults({})
-    save_data(data)
-    return True, backup_path
