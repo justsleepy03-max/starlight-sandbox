@@ -513,7 +513,8 @@ def _sync_unlocked_area(self, p: dict) -> int:
             unlocked = eligible
             p["unlocked_area"] = unlocked
         return unlocked
-def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
+
+    def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
         current_area = int(p.get("area", 1))
         current_biome = AREA_BIOMES.get(current_area, {}).get("name", "Unknown")
         lines = []
@@ -527,7 +528,7 @@ def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
             )
             lines.append(f"{marker}**Area {a_id}:** {b_name} *(Lv. {req_lvl}+)*")
 
-       embed = discord.Embed(
+        embed = discord.Embed(
             title="🗺️ Biomes & Area Travel",
             description="\n".join(lines),
             color=discord.Color.green(),
@@ -535,7 +536,8 @@ def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
         embed.add_field(
             name="Current Location",
             value=f"Area {current_area} (**{current_biome}**) • Highest Unlocked: **Area {unlocked}**",
-                inline=False,
+            inline=False,
+        )
         )
         embed.set_footer(text="Select an unlocked biome from the dropdown menu below to travel!")
         return embed
