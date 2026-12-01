@@ -8,6 +8,13 @@ from discord.ext import commands
 from database import get_player, update_player
 from items import ARMORS, SWORDS
 
+try:
+    from events_cog import is_event_active, build_event_hub_embed, EventHubView
+except ImportError:
+    is_event_active = lambda: False
+    build_event_hub_embed = None
+    EventHubView = None
+
 DATA_DIR = "/app/data"
 PETS_FILE = os.path.join(DATA_DIR, "pets.json")
 DAILY_COOLDOWN_SECONDS = 24 * 60 * 60
@@ -472,6 +479,19 @@ class HelpView(discord.ui.View):
         embed = discord.Embed(title="🎉 Starlight Sandbox - Party Games Suite", color=discord.Color.gold())
         embed.add_field(name="Interactive Games", value="`/cah` - Play Cards Against Humanity with buttons\n`/trivia` - Test knowledge with interactive buttons\n`/connect4` - Play Connect Four board with column buttons\n`/bingo` - Generate a community Bingo card", inline=False)
         await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="❄️ Winter Festival", style=discord.ButtonStyle.secondary, custom_id="help_events")
+    async def events_help(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_event_active():
+            await interaction.response.send_message("❄️ The **Starlight Winter Festival** is not currently active!", ephemeral=True)
+            return
+        p = get_player(self.user_id)
+        if not isinstance(p, dict) or not p:
+            await interaction.response.send_message("❌ No RPG profile found yet. Run `/daily` or `/hunt` to get started!", ephemeral=True)
+            return
+        embed = build_event_hub_embed(p, interaction.user.display_name)
+        view = EventHubView(self.cog, self.user_id)
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 
 class RpgCog(commands.Cog):
@@ -1176,4 +1196,5 @@ class RpgCog(commands.Cog):
 
 
 async def setup(bot):
+    await bot.add_cog(RpgCog(bot))
     await bot.add_cog(RpgCog(bot))
