@@ -576,7 +576,7 @@ while p["xp"] >= xp_needed:
             xp_needed = p["level"] * 250
 
        current_level = p.get("level", 1)
-        current_unlocked = p.get("unlocked_area", p.get("area", 1))
+       current_unlocked = p.get("unlocked_area", p.get("area", 1))
 
         highest_eligible = 1
         for area_id, req_level in AREA_LEVEL_REQUIREMENTS.items():
