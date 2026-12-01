@@ -587,7 +587,6 @@ while p["xp"] >= xp_needed:
             p["unlocked_area"] = highest_eligible
             new_biome_name = AREA_BIOMES.get(highest_eligible, {}).get("name", "Unknown Zone")
             messages.append(f"\n🚀 **AREA UNLOCKED!** Your level progression automatically unlocked **Area {highest_eligible} ({new_biome_name})**!")
-
         return "".join(messages)
 
     def _get_gear_multipliers(self, p):
