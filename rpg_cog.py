@@ -8,6 +8,12 @@ from discord.ext import commands
 from database import get_player, update_player
 from items import ARMORS, SWORDS
 
+try:
+    from events_cog import attach_event_button
+except ImportError:
+    def attach_event_button(view):
+        return view
+
 DATA_DIR = "/app/data"
 PETS_FILE = os.path.join(DATA_DIR, "pets.json")
 DAILY_COOLDOWN_SECONDS = 24 * 60 * 60
@@ -593,9 +599,7 @@ class RpgCog(commands.Cog):
     def _calculate_enemy_damage(self, p, encounter_type="mob"):
         """50% chance to deal damage; scales with area and reduces via equipped armor defense."""
         if random.random() >= 0.50:
-            return 0
-
-        area = p.get("area", 1)
+            area = p.get("area", 1)
         armor_tier = p.get("armor_tier", 1)
         armor_def = ARMORS.get(armor_tier, {}).get("def", 0)
 
@@ -827,6 +831,7 @@ class RpgCog(commands.Cog):
         embed.set_footer(text="Use the interactive buttons below to play or swap your equipped sword/armor!")
 
         view = RPGActionView(self, uid)
+        view = attach_event_button(view)
         await interaction.response.send_message(embed=embed, view=view)
 
     @discord.app_commands.command(name="area", description="View unlocked areas or select a biome from the dropdown to travel.")
@@ -1190,3 +1195,4 @@ class RpgCog(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(RpgCog(bot))
+            return 0
