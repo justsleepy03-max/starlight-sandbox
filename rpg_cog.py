@@ -230,8 +230,6 @@ class GearSelectView(discord.ui.View):
             )
             return False
         return True
-
-
 class RPGActionView(discord.ui.View):
     def __init__(self, cog, user_id):
         super().__init__(timeout=180)
@@ -348,8 +346,6 @@ class AreaSelect(discord.ui.Select):
             f"🧭 Traveled to **Area {chosen_area} — {biome_name}**!{unlock_line}",
             ephemeral=True,
         )
-
-
 class AreaTravelView(discord.ui.View):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
         super().__init__(timeout=180)
@@ -432,9 +428,7 @@ class EconomyView(discord.ui.View):
     @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, custom_id="econ_withdraw")
     async def withdraw_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(EconomyAmountModal(self.cog, self.user_id, "withdraw", self))
-
-
-class HelpView(discord.ui.View):
+        class HelpView(discord.ui.View):
     def __init__(self, cog, user_id):
         super().__init__(timeout=120)
         self.cog = cog
@@ -508,8 +502,7 @@ class RpgCog(commands.Cog):
         name="hardmode",
         description="High-risk, high-reward hardmode hunts and adventures (Area 13+).",
     )
-
-    def _sync_unlocked_area(self, p: dict) -> int:
+def _sync_unlocked_area(self, p: dict) -> int:
         level = int(p.get("level", 1))
         unlocked = int(p.get("unlocked_area", p.get("area", 1)))
         eligible = 1
@@ -599,7 +592,8 @@ class RpgCog(commands.Cog):
     def _calculate_enemy_damage(self, p, encounter_type="mob"):
         """50% chance to deal damage; scales with area and reduces via equipped armor defense."""
         if random.random() >= 0.50:
-            area = p.get("area", 1)
+            return 0
+area = p.get("area", 1)
         armor_tier = p.get("armor_tier", 1)
         armor_def = ARMORS.get(armor_tier, {}).get("def", 0)
 
@@ -758,8 +752,7 @@ class RpgCog(commands.Cog):
             f"🎁 Granted **{bundle_name}** to {member.mention}! "
             f"+🪙 **{coins:,}** coins and **{granted_count}** item types added to inventory.{level_msg}"
         )
-
-    @discord.app_commands.command(name="economy", description="Check your balance, deposit coins, or withdraw coins using buttons.")
+@discord.app_commands.command(name="economy", description="Check your balance, deposit coins, or withdraw coins using buttons.")
     async def economy(self, interaction: discord.Interaction):
         uid = str(interaction.user.id)
         embed = self.build_balance_embed(uid, interaction.user.display_name)
@@ -833,8 +826,7 @@ class RpgCog(commands.Cog):
         view = RPGActionView(self, uid)
         view = attach_event_button(view)
         await interaction.response.send_message(embed=embed, view=view)
-
-    @discord.app_commands.command(name="area", description="View unlocked areas or select a biome from the dropdown to travel.")
+@discord.app_commands.command(name="area", description="View unlocked areas or select a biome from the dropdown to travel.")
     @app_commands.describe(area="Optional area number (1–15) to travel directly")
     async def area(self, interaction: discord.Interaction, area: int | None = None):
         uid = str(interaction.user.id)
@@ -967,8 +959,7 @@ class RpgCog(commands.Cog):
             f"⚔️ **Hunt in {biome_name}**: +🪙 {earned_coins:,}{crafted_tag} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{hp_msg}{level_msg}{low_hp_tip}",
             ephemeral=False,
         )
-
-    @discord.app_commands.command(name="adventure", description="Embark on an epic adventure in your current biome.")
+@discord.app_commands.command(name="adventure", description="Embark on an epic adventure in your current biome.")
     async def adventure(self, interaction: discord.Interaction):
         await self.execute_adventure(interaction)
 
@@ -1194,5 +1185,4 @@ class RpgCog(commands.Cog):
 
 
 async def setup(bot):
-    await bot.add_cog(RpgCog(bot))
-            return 0
+    await bot.add_cog(RpgCog(bot))        
