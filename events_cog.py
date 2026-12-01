@@ -198,8 +198,10 @@ def _advent_reward_for_day(day: int) -> dict:
         return {"snowflakes": 100, "coins": 2500, "egg_key": "celestial egg", "egg_label": "Celestial Egg"}
     if is_milestone:
         return {"snowflakes": 45 + day, "coins": 800, "egg_key": "golden egg", "egg_label": "Golden Egg"}
-    return {"snowflakes": 20 + day * 2, "coins": 250 + day * 25, "egg_key": None, "egg_label": None}
-  def build_event_hub_embed(user: discord.abc.User, player: dict) -> discord.Embed:
+        return {"snowflakes": 20 + day * 2, "coins": 250 + day * 25, "egg_key": None, "egg_label": None}
+
+
+def build_event_hub_embed(user: discord.abc.User, player: dict) -> discord.Embed:
     ce = _get_event_state(player)
     now_dt = datetime.now(timezone.utc)
     active = is_event_active(now_dt)
