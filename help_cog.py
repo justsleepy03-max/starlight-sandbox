@@ -1,6 +1,14 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
+from database import get_player
+
+try:
+    from events_cog import is_event_active, build_event_hub_embed, EventHubView
+except ImportError:
+    is_event_active = lambda: False
+    build_event_hub_embed = None
+    EventHubView = None
 
 
 class HelpMenuView(discord.ui.View):
@@ -154,6 +162,27 @@ class HelpMenuView(discord.ui.View):
             inline=False,
         )
         await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="🎄 Winter Festival", style=discord.ButtonStyle.success, custom_id="hc_winter_festival", row=2)
+    async def winter_festival_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_event_active() or build_event_hub_embed is None or EventHubView is None:
+            await interaction.response.send_message(
+                "❄️ The **Starlight Winter Festival** is not active right now.",
+                ephemeral=True,
+            )
+            return
+
+        uid = str(interaction.user.id)
+        player = get_player(uid)
+        if not isinstance(player, dict) or not player:
+            await interaction.response.send_message(
+                "❌ No RPG profile found yet—run an RPG command first to create one.",
+                ephemeral=True,
+            )
+            return
+
+        embed = build_event_hub_embed(interaction.user, player)
+        await interaction.response.send_message(embed=embed, view=EventHubView(), ephemeral=True)
 
 
 class HelpCog(commands.Cog):
