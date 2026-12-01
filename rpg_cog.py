@@ -482,7 +482,7 @@ class HelpView(discord.ui.View):
 
     @discord.ui.button(label="❄️ Winter Festival", style=discord.ButtonStyle.secondary, custom_id="help_events")
     async def events_help(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not is_event_active():
+        if not is_event_active() or EventHubView is None or build_event_hub_embed is None:
             await interaction.response.send_message("❄️ The **Starlight Winter Festival** is not currently active!", ephemeral=True)
             return
         p = get_player(self.user_id)
