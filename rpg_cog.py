@@ -575,7 +575,7 @@ while p["xp"] >= xp_needed:
             messages.append(f"\n🎉 **LEVEL UP!** You reached **Level {p['level']}**! Max HP increased to {p['max_hp']}.")
             xp_needed = p["level"] * 250
 
-        current_level = p.get("level", 1)
+       current_level = p.get("level", 1)
         current_unlocked = p.get("unlocked_area", p.get("area", 1))
 
         highest_eligible = 1
