@@ -527,7 +527,7 @@ def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
             )
             lines.append(f"{marker}**Area {a_id}:** {b_name} *(Lv. {req_lvl}+)*")
 
-        embed = discord.Embed(
+       embed = discord.Embed(
             title="🗺️ Biomes & Area Travel",
             description="\n".join(lines),
             color=discord.Color.green(),
@@ -535,11 +535,10 @@ def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
         embed.add_field(
             name="Current Location",
             value=f"Area {current_area} (**{current_biome}**) • Highest Unlocked: **Area {unlocked}**",
-            inline=False,
+                inline=False,
         )
         embed.set_footer(text="Select an unlocked biome from the dropdown menu below to travel!")
         return embed
-
     def _update_quest_progress(self, p, action_type, amount=1):
         active = p.get("active_quest")
         if active and active["type"] == action_type and active["progress"] < active["target"]:
