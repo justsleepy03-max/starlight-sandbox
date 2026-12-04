@@ -1042,3 +1042,6 @@ class PetsCog(commands.Cog):
         embed.add_field(name="Companion Buff Active", value=active_pet["buff"], inline=False)
         embed.set_footer(text="Check back when the timer completes to claim your rewards!")
         await interaction.response.send_message(embed=embed)
+        
+async def setup(bot):
+    await bot.add_cog(PetsCog(bot))
