@@ -1024,7 +1024,7 @@ class PetsCog(commands.Cog):
         if speed_mult != 1.0:
             base_duration = max(60, int(base_duration * speed_mult))
 
-       finish_time = time.time() + base_duration
+        finish_time = time.time() + base_duration
         user_data["expedition"] = {
             "type": expedition_type,
             "finish_time": finish_time,
