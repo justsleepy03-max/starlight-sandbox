@@ -1020,8 +1020,7 @@ class PetsCog(commands.Cog):
             return
 
         base_duration = exp_table[expedition_type]["duration"]
-        
-speed_mult = _get_expedition_speed_multiplier(active_pet.get("name"), unlocked)
+        speed_mult = _get_expedition_speed_multiplier(active_pet.get("name"), unlocked)
         if speed_mult != 1.0:
             base_duration = max(60, int(base_duration * speed_mult))
 
