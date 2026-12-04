@@ -787,6 +787,44 @@ class RpgCog(commands.Cog):
         )
         view = RPGActionView(self, uid)
         await ctx.send(embed=embed, view=view)
+@commands.command(name="area", aliases=["areas", "travel"])
+async def area(self, ctx: commands.Context):
+    uid = str(ctx.author.id)
+    p = get_player(uid)
+    if not isinstance(p, dict) or not p:
+        await ctx.send("❌ No RPG profile found yet. Try running a starter command like `v!daily` or `v!hunt` first.")[cite: 9]
+        return
 
+    current_area = int(p.get("area", 1))
+    unlocked = int(p.get("unlocked_area", current_area))
+
+    # If you have a helper on RpgCog that recalculates unlocked areas from level,
+    # call it here and save with update_player(uid, p) if unlocked changed.
+    if hasattr(self, "_sync_unlocked_area"):
+        new_unlocked = int(self._sync_unlocked_area(p))
+        if new_unlocked != unlocked:
+            unlocked = new_unlocked
+            p["unlocked_area"] = unlocked
+            update_player(uid, p)
+
+    embed = self.build_area_embed(p, unlocked)[cite: 4, 12]
+    view = AreaTravelView(self, uid, current_area, unlocked)[cite: 12]
+    await ctx.send(embed=embed, view=view)[cite: 10, 12]
+
+@commands.command(name="adventure", aliases=["adv", "explore"])
+async def adventure(self, ctx: commands.Context):
+    uid = str(ctx.author.id)
+    p = get_player(uid)
+    if not isinstance(p, dict) or not p:
+        await ctx.send("❌ No RPG profile found yet. Try running a starter command like `v!daily` or `v!hunt` first.")[cite: 9]
+        return
+
+    current_area = int(p.get("area", 1))
+    biome_name = AREA_BIOMES.get(current_area, {}).get("name", "Unknown Biome")[cite: 4, 11, 12]
+    await ctx.send(
+        f"🧭 You are currently in **Area {current_area} ({biome_name})**. "
+        f"Use `v!area` to open the travel menu, or use your area actions/commands to explore!"[cite: 4, 12]
+    )
+    
 async def setup(bot: commands.Bot):
     await bot.add_cog(RpgCog(bot))
