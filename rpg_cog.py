@@ -578,7 +578,7 @@ class RpgCog(commands.Cog):
         armor_tier = p.get("armor_tier", 1)
         armor_def = ARMORS.get(armor_tier, {}).get("def", 0)
 
-if encounter_type == "boss":
+        if encounter_type == "boss":
             raw_dmg = random.randint(20, 35) * area
             mitigated = raw_dmg - int(armor_def * 0.6)
             return max(5, mitigated)
@@ -590,7 +590,6 @@ if encounter_type == "boss":
             raw_dmg = random.randint(5, 12) * area
             mitigated = raw_dmg - int(armor_def * 0.5)
             return max(1, mitigated)
-
     def build_balance_embed(self, uid: str, display_name: str) -> discord.Embed:
         p = get_player(uid)
         wallet = p.get("wallet", 0)
