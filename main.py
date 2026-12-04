@@ -31,6 +31,7 @@ class StarlightBot(commands.Bot):
         "tickets_cog",
         "embed_cog",
         "pets_cog",
+        "pet_pvp_cog",  # Added standalone Pet PvP & move management cog!
         "inventory_cog",
         "marketplace_cog",
         "guilds_cog",
