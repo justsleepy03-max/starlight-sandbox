@@ -787,7 +787,7 @@ class RpgCog(commands.Cog):
         )
         view = RPGActionView(self, uid)
         await ctx.send(embed=embed, view=view)
-@commands.command(name="area", aliases=["areas", "travel"])
+    @commands.command(name="area", aliases=["areas", "travel"])
     async def area(self, ctx: commands.Context):
         uid = str(ctx.author.id)
         p = get_player(uid)
