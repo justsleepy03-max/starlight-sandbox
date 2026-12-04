@@ -329,10 +329,8 @@ async def callback(self, interaction: discord.Interaction):
         p["area"] = chosen_area
         update_player(self.user_id, p)
 
-        await interaction.response.defer()
+            await interaction.response.defer()
 
-await interaction.response.defer()
-try:
             embed = self.cog.build_area_embed(p, unlocked)
             new_view = AreaTravelView(self.cog, self.user_id, chosen_area, unlocked)
             biome_name = AREA_BIOMES.get(chosen_area, {}).get("name", "Unknown Biome")
