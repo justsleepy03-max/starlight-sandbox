@@ -1024,7 +1024,7 @@ class PetsCog(commands.Cog):
         if speed_mult != 1.0:
             base_duration = max(60, int(base_duration * speed_mult))
 
-        finish_time = time.time() + base_duration
+       finish_time = time.time() + base_duration
         user_data["expedition"] = {
             "type": expedition_type,
             "finish_time": finish_time,
@@ -1042,6 +1042,127 @@ class PetsCog(commands.Cog):
         embed.add_field(name="Companion Buff Active", value=active_pet["buff"], inline=False)
         embed.set_footer(text="Check back when the timer completes to claim your rewards!")
         await interaction.response.send_message(embed=embed)
-        
+
+    @app_commands.command(name="expedition-status", description="Check the progress of your pet's current expedition.")
+    async def expedition_status(self, interaction: discord.Interaction):
+        user_id = str(interaction.user.id)
+        data = load_pets_data()
+
+        user_data = data.get(user_id, {})
+        expedition = user_data.get("expedition")
+
+        embed = discord.Embed(title="🧭 Expedition Status", color=discord.Color.blurple())
+
+        if not expedition:
+            embed.description = "Your pet is resting at home. Use `/expedition` to send them on an adventure!"
+        else:
+            exp_type = expedition["type"]
+            pet_name = expedition["pet_name"]
+            remaining = int(expedition["finish_time"] - time.time())
+
+            if remaining <= 0:
+                embed.description = f"🎉 **{pet_name}** has returned from their **{exp_type}**!\nRun **`/claim-expedition`** to collect your loot!"
+                embed.color = discord.Color.green()
+            else:
+                mins, secs = divmod(remaining, 60)
+                hours, mins = divmod(mins, 60)
+                time_str = f"{hours}h {mins}m {secs}s" if hours > 0 else f"{mins}m {secs}s"
+                embed.description = f"🐾 **Pet:** {pet_name}\n🗺️ **Mission:** {exp_type}\n⏱️ **Time Remaining:** {time_str}"
+                embed.color = discord.Color.gold()
+
+        await interaction.response.send_message(embed=embed)
+
+    @app_commands.command(name="claim-expedition", description="Claim rewards from your completed pet expedition.")
+    async def claim_expedition(self, interaction: discord.Interaction):
+        user_id = str(interaction.user.id)
+        data = load_pets_data()
+        user_data = _normalize_user_data(data, user_id)
+        expedition = user_data.get("expedition")
+
+        if not expedition:
+            await interaction.response.send_message("❌ Your pet isn't currently on an expedition!", ephemeral=True)
+            return
+
+        remaining = int(expedition["finish_time"] - time.time())
+        if remaining > 0:
+            mins, secs = divmod(remaining, 60)
+            hours, mins = divmod(mins, 60)
+            time_str = f"{hours}h {mins}m {secs}s" if hours > 0 else f"{mins}m {secs}s"
+            await interaction.response.send_message(f"⏳ Your pet is still on their expedition! Return in **{time_str}**.", ephemeral=True)
+            return
+
+        unlocked = part1_unlocked()
+        exp_table = get_active_expedition_types(unlocked)
+        exp_type = expedition["type"]
+        pet_id = expedition.get("pet_id")
+        pet_name = expedition["pet_name"]
+
+        active_pet = user_data.get("active_pet")
+
+        if not unlocked:
+            fallback = LEGACY_EXPEDITION_TYPES.get(exp_type, LEGACY_EXPEDITION_TYPES["Short Patrol"])
+            coins_earned = int(fallback["base_coins"])
+            loot_item = None
+            loot_qty = 0
+            xp_gained = 0
+            level_result = {"leveled_up": False, "new_level": 1, "newly_unlocked": []}
+        else:
+            info = exp_table.get(exp_type, PART_1_EXPEDITION_TYPES["Quick Scout"])
+            coins_earned = int(_weighted_choice(info.get("coin_pool", []), "amount") or 0)
+            loot_item = _weighted_choice(info.get("loot_pool", []), "item")
+            loot_qty = 0
+            if loot_item:
+                for entry in info.get("loot_pool", []):
+                    if entry.get("item") == loot_item:
+                        loot_qty = int(entry.get("qty", 1))
+                        break
+
+            target_pet = None
+            if pet_id:
+                target_pet = next((p for p in user_data.get("inventory", []) if p.get("pet_id") == pet_id), None)
+            if target_pet is None:
+                target_pet = next((p for p in user_data.get("inventory", []) if p.get("name") == pet_name), None)
+
+            xp_gained = int(info.get("pet_xp", 25))
+            level_result = {"leveled_up": False, "new_level": 1, "newly_unlocked": []}
+            if target_pet is not None:
+                level_result = _apply_pet_xp(target_pet, xp_gained)
+                if active_pet and active_pet.get("pet_id") == target_pet.get("pet_id"):
+                    user_data["active_pet"] = target_pet
+
+        if active_pet:
+            coins_earned = int(coins_earned * _get_expedition_coin_multiplier(active_pet.get("name"), unlocked))
+
+        player = get_player(user_id)
+        player["wallet"] = player.get("wallet", 0) + coins_earned
+        if loot_item and loot_qty > 0:
+            materials = player.setdefault("materials", {})
+            materials[loot_item] = materials.get(loot_item, 0) + loot_qty
+        update_player(user_id, player)
+
+        user_data["expedition"] = None
+        save_pets_data(data)
+
+        embed = discord.Embed(
+            title="🎁 Expedition Successful!",
+            description=f"**{pet_name}** returned safely from the **{exp_type}** with loot!",
+            color=discord.Color.gold()
+        )
+        embed.add_field(name="💰 Coins Earned", value=f"🪙 {coins_earned:,} Coins (added to wallet)", inline=True)
+        if unlocked and xp_gained > 0:
+            embed.add_field(name="⭐ Pet XP", value=f"+{xp_gained} XP (Lv.{level_result['new_level']})", inline=True)
+        if loot_item and loot_qty > 0:
+            embed.add_field(name="🎒 Material Loot", value=f"{loot_qty}x `{loot_item}`", inline=False)
+        if unlocked and level_result["leveled_up"]:
+            move_note = ""
+            if level_result["newly_unlocked"]:
+                move_note = f"\n✨ **New Move(s):** {', '.join(level_result['newly_unlocked'])}"
+            embed.add_field(
+                name="🎉 Level Up!",
+                value=f"**{pet_name}** reached **Level {level_result['new_level']}**!{move_note}",
+                inline=False
+            )
+        await interaction.response.send_message(embed=embed)
+
 async def setup(bot):
     await bot.add_cog(PetsCog(bot))
