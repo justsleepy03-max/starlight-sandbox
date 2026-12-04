@@ -344,7 +344,7 @@ try:
                 f"🧭 Traveled to **Area {chosen_area} – {biome_name}**!{unlock_line}",
                 ephemeral=True,
             )
-        except Exception as e:
+             except Exception as e:
             print(f"[AreaSelect error] {type(e).__name__}: {e}", flush=True)
 
 class AreaTravelView(discord.ui.View):
