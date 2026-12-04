@@ -789,4 +789,4 @@ class RpgCog(commands.Cog):
         await ctx.send(embed=embed, view=view)
 
 async def setup(bot: commands.Bot):
-    await bot.add_cog(RPGCog(bot))
+    await bot.add_cog(RpgCog(bot))
