@@ -697,14 +697,14 @@ class RpgCog(commands.Cog):
         if coins > 0:
             p["wallet"] = p.get("wallet", 0) + coins
 
-        granted_count = 0
+granted_count = 0
         if include_pack:
             for item_key, qty in BETA_BUNDLE_ITEMS.items():
                 if qty > 0:
                     inv[item_key.lower()] = inv.get(item_key.lower(), 0) + qty
                     granted_count += 1
 
-claimed = p.setdefault("claimed_beta_bundles", [])
+        claimed = p.setdefault("claimed_beta_bundles", [])
         if bundle_name not in claimed:
             claimed.append(bundle_name)
 
@@ -762,7 +762,7 @@ claimed = p.setdefault("claimed_beta_bundles", [])
         wallet = int(p.get("wallet", 0))
         bank = int(p.get("bank", 0))
 
-embed = discord.Embed(title=f"✨ {ctx.author.display_name}'s RPG Profile", color=discord.Color.blurple())
+        embed = discord.Embed(title=f"✨ {ctx.author.display_name}'s RPG Profile", color=discord.Color.blurple())
         embed.add_field(
             name="Stats",
             value=(
