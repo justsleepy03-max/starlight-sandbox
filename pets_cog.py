@@ -1,4 +1,3 @@
-1-340
 from datetime import datetime, timezone
 import json
 import os
@@ -328,6 +327,7 @@ def _get_expedition_speed_multiplier(pet_name: str | None, unlocked: bool) -> fl
         return 0.92
     return 1.0
 
+
 def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> float:
     if not pet_name:
         return 1.0
@@ -343,6 +343,7 @@ def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> flo
     elif unlocked and pet_name == "Aegisdrake":
         multiplier *= 1.15
     return multiplier
+
 
 def _pick_from_pool(candidates: list[str], unlocked: bool) -> str:
     if not unlocked:
@@ -380,6 +381,36 @@ def _roll_hatched_pet(egg_type: str, unlocked: bool) -> str:
         pool = ["Starlight Slime", "Pebble Crab", "Shadow Mouse", "Cinderkit", "Glacifin"]
 
     return _pick_from_pool(pool, unlocked)
+
+
+def _get_pet_move_pool(pet_name: str) -> list[str]:
+    info = PET_DATABASE.get(pet_name, {})
+    moves = info.get("moves")
+    if isinstance(moves, list) and moves:
+        return list(moves)
+    return list(DEFAULT_MOVE_POOL)
+
+
+def _get_battle_moves(pet: dict) -> list[str]:
+    equipped = list(pet.get("equipped_moves") or [])[:MAX_EQUIPPED_MOVES]
+    if equipped:
+        return equipped
+    unlocked = list(pet.get("unlocked_moves") or [])[:MAX_EQUIPPED_MOVES]
+    return unlocked or ["Quick Strike"]
+
+
+def _persist_pet_update(user_id: str, updated_pet: dict):
+    data = load_pets_data()
+    user_data = _normalize_user_data(data, user_id)
+    pid = updated_pet.get("pet_id")
+    for idx, entry in enumerate(user_data.get("inventory", [])):
+        if entry.get("pet_id") == pid:
+            user_data["inventory"][idx] = updated_pet
+            break
+    active = user_data.get("active_pet")
+    if isinstance(active, dict) and active.get("pet_id") == pid:
+        user_data["active_pet"] = updated_pet
+    save_pets_data(data)
 
 
 class MoveEquipView(discord.ui.View):
@@ -441,6 +472,256 @@ class MoveEquipView(discord.ui.View):
             f"✅ Updated **{target_pet['name']}**'s equipped moves ({len(chosen)}/{MAX_EQUIPPED_MOVES}): **{moves_display}**.",
             ephemeral=True,
         )
+
+
+class PetPvPBattleView(discord.ui.View):
+    def __init__(
+        self,
+        p1_user: discord.abc.User,
+        p1_pet: dict,
+        p2_user: discord.abc.User | None = None,
+        p2_pet: dict | None = None,
+    ):
+        super().__init__(timeout=180)
+        self.p1_user = p1_user
+        self.p1_id = str(p1_user.id)
+        self.p1_pet = p1_pet
+        self.p2_user = p2_user
+
+        lvl1 = max(1, int(p1_pet.get("level", 1)))
+        self.p1_max_hp = 85 + lvl1 * 14
+        self.p1_hp = self.p1_max_hp
+        self.p1_guard = False
+        self.p1_moves = _get_battle_moves(p1_pet)
+
+        if p2_user is not None and p2_pet is not None:
+            self.is_dummy = False
+            self.p2_id: str | None = str(p2_user.id)
+            self.p2_pet = p2_pet
+            lvl2 = max(1, int(p2_pet.get("level", 1)))
+            self.p2_max_hp = 85 + lvl2 * 14
+            self.p2_moves = _get_battle_moves(p2_pet)
+        else:
+            self.is_dummy = True
+            self.p2_id = None
+            lvl2 = lvl1
+            self.p2_pet = {"name": "Training Dummy", "level": lvl2}
+            self.p2_max_hp = 70 + lvl2 * 12
+            self.p2_moves = ["Dummy Slam", "Target Bash"]
+
+        self.p2_hp = self.p2_max_hp
+        self.p2_guard = False
+        self.turn_id = self.p1_id
+        self.finished = False
+        self.log = [f"⚔️ **{self.p1_pet['name']}** stepped into the ring against **{self.p2_pet['name']}**!"]
+        self._rebuild_buttons()
+
+    def _rebuild_buttons(self):
+        self.clear_items()
+        active_moves = self.p1_moves if self.is_dummy or self.turn_id == self.p1_id else self.p2_moves
+        for idx, move_name in enumerate(active_moves[:4]):
+            btn = discord.ui.Button(
+                label=f"⚔️ {move_name}"[:80],
+                style=discord.ButtonStyle.primary,
+                row=0 if idx < 2 else 1,
+            )
+            btn.callback = self._make_move_callback(move_name)
+            self.add_item(btn)
+
+        guard_btn = discord.ui.Button(label="🛡️ Guard", style=discord.ButtonStyle.secondary, row=2)
+        guard_btn.callback = self._on_guard
+        self.add_item(guard_btn)
+
+        forfeit_btn = discord.ui.Button(label="🏳️ Forfeit", style=discord.ButtonStyle.danger, row=2)
+        forfeit_btn.callback = self._on_forfeit
+        self.add_item(forfeit_btn)
+
+    def _make_move_callback(self, move_name: str):
+        async def callback(interaction: discord.Interaction):
+            await self._handle_attack(interaction, move_name)
+        return callback
+
+    def _disable_all(self):
+        for item in self.children:
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
+
+    async def _validate_turn(self, interaction: discord.Interaction) -> bool:
+        if self.finished:
+            await interaction.response.send_message("This battle has already finished.", ephemeral=True)
+            return False
+        uid = str(interaction.user.id)
+        if self.is_dummy:
+            if uid != self.p1_id:
+                await interaction.response.send_message("❌ Only the challenger can control this match.", ephemeral=True)
+                return False
+            return True
+        if uid not in {self.p1_id, self.p2_id}:
+            await interaction.response.send_message("❌ You aren't a participant in this battle.", ephemeral=True)
+            return False
+        if uid != self.turn_id:
+            await interaction.response.send_message("⏳ Wait for your turn!", ephemeral=True)
+            return False
+        return True
+
+    def _calc_damage(self, level: int, guarding: bool, mult: float = 1.0) -> tuple[int, bool]:
+        raw = (random.randint(12, 20) + max(1, int(level)) * 3) * mult
+        crit = random.random() < 0.15
+        if crit:
+            raw *= 1.35
+        if guarding:
+            raw *= 0.5
+        return max(3, int(raw)), crit
+
+    async def _on_guard(self, interaction: discord.Interaction):
+        if not await self._validate_turn(interaction):
+            return
+        if str(interaction.user.id) == self.p1_id:
+            self.p1_guard = True
+            self.log.append(f"🛡️ **{self.p1_pet['name']}** braces for the next hit!")
+            self.turn_id = self.p2_id or "DUMMY"
+        else:
+            self.p2_guard = True
+            self.log.append(f"🛡️ **{self.p2_pet['name']}** braces for the next hit!")
+            self.turn_id = self.p1_id
+        await self._advance_turn(interaction)
+
+    async def _on_forfeit(self, interaction: discord.Interaction):
+        uid = str(interaction.user.id)
+        if uid not in {self.p1_id, self.p2_id}:
+            await interaction.response.send_message("❌ You aren't a participant in this battle.", ephemeral=True)
+            return
+        self.finished = True
+        self._disable_all()
+        if uid == self.p1_id:
+            self.log.append(f"🏳️ **{self.p1_pet['name']}** forfeited! **{self.p2_pet['name']}** takes the win.")
+            await interaction.response.edit_message(embed=self._build_embed(), view=self)
+        else:
+            self.log.append(f"🏳️ **{self.p2_pet['name']}** forfeited! **{self.p1_pet['name']}** takes the win.")
+            await self._conclude_battle(interaction, p1_won=True)
+        self.stop()
+
+    async def _handle_attack(self, interaction: discord.Interaction, move_name: str):
+        if not await self._validate_turn(interaction):
+            return
+        uid = str(interaction.user.id)
+        if uid == self.p1_id:
+            dmg, crit = self._calc_damage(self.p1_pet.get("level", 1), self.p2_guard)
+            self.p2_guard = False
+            self.p2_hp = max(0, self.p2_hp - dmg)
+            self.log.append(
+                f"💥 **{self.p1_pet['name']}** used **{move_name}** for **{dmg}** damage{' *(CRIT!)*' if crit else ''}!"
+            )
+            if self.p2_hp <= 0:
+                await self._conclude_battle(interaction, p1_won=True)
+                self.stop()
+                return
+            self.turn_id = self.p2_id or "DUMMY"
+        else:
+            dmg, crit = self._calc_damage(self.p2_pet.get("level", 1), self.p1_guard)
+            self.p1_guard = False
+            self.p1_hp = max(0, self.p1_hp - dmg)
+            self.log.append(
+                f"💥 **{self.p2_pet['name']}** used **{move_name}** for **{dmg}** damage{' *(CRIT!)*' if crit else ''}!"
+            )
+            if self.p1_hp <= 0:
+                await self._conclude_battle(interaction, p1_won=False)
+                self.stop()
+                return
+            self.turn_id = self.p1_id
+        await self._advance_turn(interaction)
+
+    async def _advance_turn(self, interaction: discord.Interaction):
+        if self.is_dummy and not self.finished and self.turn_id == "DUMMY":
+            dummy_move = random.choice(self.p2_moves)
+            dmg, crit = self._calc_damage(self.p2_pet.get("level", 1), self.p1_guard, mult=0.72)
+            self.p1_guard = False
+            self.p1_hp = max(0, self.p1_hp - dmg)
+            self.log.append(
+                f"🤖 **{self.p2_pet['name']}** used **{dummy_move}** for **{dmg}** damage{' *(CRIT!)*' if crit else ''}!"
+            )
+            self.turn_id = self.p1_id
+            if self.p1_hp <= 0:
+                await self._conclude_battle(interaction, p1_won=False)
+                self.stop()
+                return
+
+        self._rebuild_buttons()
+        await interaction.response.edit_message(embed=self._build_embed(), view=self)
+
+    async def _conclude_battle(self, interaction: discord.Interaction, p1_won: bool):
+        self.finished = True
+        self._disable_all()
+        xp_reward = 20 if self.is_dummy else 35
+        coin_reward = 50 if self.is_dummy else 120
+
+        if p1_won:
+            winner_user, winner_pet, winner_uid = self.p1_user, self.p1_pet, self.p1_id
+        else:
+            winner_user, winner_pet, winner_uid = self.p2_user, self.p2_pet, self.p2_id
+
+        lvl_info = {"leveled_up": False, "new_level": winner_pet.get("level", 1), "newly_unlocked": []}
+        if winner_uid and not self.is_dummy:
+            lvl_info = _apply_pet_xp(winner_pet, xp_reward)
+            _persist_pet_update(winner_uid, winner_pet)
+        elif p1_won:
+            lvl_info = _apply_pet_xp(self.p1_pet, xp_reward)
+            _persist_pet_update(self.p1_id, self.p1_pet)
+
+        if winner_user and not getattr(winner_user, "bot", False):
+            player = get_player(str(winner_user.id))
+            player["wallet"] = player.get("wallet", 0) + coin_reward
+            update_player(str(winner_user.id), player)
+
+        level_note = f" 🎉 Reached **Lv.{lvl_info['new_level']}**!" if lvl_info.get("leveled_up") else ""
+        self.log.append(f"🏆 **{winner_pet['name']}** wins! (+{xp_reward} XP, +🪙 {coin_reward}){level_note}")
+        await interaction.response.edit_message(embed=self._build_embed(), view=self)
+
+    def _build_embed(self) -> discord.Embed:
+        embed = discord.Embed(
+            title="⚔️ Starlight Pet Arena",
+            description="\n".join(self.log[-7:]),
+            color=discord.Color.green() if self.finished else discord.Color.gold(),
+        )
+        embed.add_field(
+            name=f"{self.p1_pet['name']} (Lv.{self.p1_pet['level']})",
+            value=f"❤️ `{self.p1_hp}/{self.p1_max_hp}`{' 🛡️' if self.p1_guard else ''}",
+            inline=True,
+        )
+        embed.add_field(
+            name=f"{self.p2_pet['name']} (Lv.{self.p2_pet['level']})",
+            value=f"❤️ `{self.p2_hp}/{self.p2_max_hp}`{' 🛡️' if self.p2_guard else ''}",
+            inline=True,
+        )
+        return embed
+
+
+class PetPvPChallengeView(discord.ui.View):
+    def __init__(self, p1_user: discord.abc.User, p1_pet: dict, p2_user: discord.Member, p2_pet: dict):
+        super().__init__(timeout=60)
+        self.p1_user, self.p1_pet = p1_user, p1_pet
+        self.p2_user, self.p2_pet = p2_user, p2_pet
+
+    @discord.ui.button(label="⚔️ Accept Match", style=discord.ButtonStyle.success)
+    async def accept_match(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.p2_user.id:
+            await interaction.response.send_message("❌ Only the challenged player can accept this match.", ephemeral=True)
+            return
+        battle = PetPvPBattleView(self.p1_user, self.p1_pet, self.p2_user, self.p2_pet)
+        await interaction.response.edit_message(embed=battle._build_embed(), view=battle)
+        self.stop()
+
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.danger)
+    async def decline_match(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.p2_user.id:
+            await interaction.response.send_message("❌ Only the challenged player can decline this match.", ephemeral=True)
+            return
+        await interaction.response.edit_message(
+            content=f"❌ **{self.p2_user.display_name}** declined the pet battle.",
+            embed=None,
+            view=None,
+        )
+        self.stop()
 
 
 class PetsCog(commands.Cog):
@@ -624,6 +905,12 @@ class PetsCog(commands.Cog):
 
             unlocked_moves = target_pet.get("unlocked_moves", [])
             equipped_moves = target_pet.get("equipped_moves", [])
+            move_pool = _get_pet_move_pool(target_pet["name"])
+            upcoming_lines = [
+                f"• `{m}` *(Lv.{i * MOVE_UNLOCK_INTERVAL})*"
+                for i, m in enumerate(move_pool, start=1)
+                if m not in unlocked_moves
+            ]
 
             move_embed = discord.Embed(
                 title=f"✨ {target_pet['name']} — Moves (Lv.{target_pet['level']})",
@@ -639,6 +926,8 @@ class PetsCog(commands.Cog):
                 value=", ".join(unlocked_moves) if unlocked_moves else f"Unlocks every {MOVE_UNLOCK_INTERVAL} levels",
                 inline=False,
             )
+            if upcoming_lines:
+                move_embed.add_field(name="🔒 Upcoming Moves", value="\n".join(upcoming_lines), inline=False)
 
             view = MoveEquipView(user_id, target_pet["pet_id"], unlocked_moves, equipped_moves) if unlocked_moves else None
             await interaction.response.send_message(embed=move_embed, view=view, ephemeral=True)
@@ -731,7 +1020,8 @@ class PetsCog(commands.Cog):
             return
 
         base_duration = exp_table[expedition_type]["duration"]
-        speed_mult = _get_expedition_speed_multiplier(active_pet.get("name"), unlocked)
+        
+speed_mult = _get_expedition_speed_multiplier(active_pet.get("name"), unlocked)
         if speed_mult != 1.0:
             base_duration = max(60, int(base_duration * speed_mult))
 
@@ -753,157 +1043,3 @@ class PetsCog(commands.Cog):
         embed.add_field(name="Companion Buff Active", value=active_pet["buff"], inline=False)
         embed.set_footer(text="Check back when the timer completes to claim your rewards!")
         await interaction.response.send_message(embed=embed)
-
-    @app_commands.command(name="expedition-status", description="Check the progress of your pet's current expedition.")
-    async def expedition_status(self, interaction: discord.Interaction):
-        user_id = str(interaction.user.id)
-        data = load_pets_data()
-
-        user_data = data.get(user_id, {})
-        expedition = user_data.get("expedition")
-
-        embed = discord.Embed(title="🧭 Expedition Status", color=discord.Color.blurple())
-
-        if not expedition:
-            embed.description = "Your pet is resting at home. Use `/expedition` to send them on an adventure!"
-        else:
-            exp_type = expedition["type"]
-            pet_name = expedition["pet_name"]
-            remaining = int(expedition["finish_time"] - time.time())
-
-            if remaining <= 0:
-                embed.description = f"🎉 **{pet_name}** has returned from their **{exp_type}**!\nRun **`/claim-expedition`** to collect your loot!"
-                embed.color = discord.Color.green()
-            else:
-                mins, secs = divmod(remaining, 60)
-                hours, mins = divmod(mins, 60)
-                time_str = f"{hours}h {mins}m {secs}s" if hours > 0 else f"{mins}m {secs}s"
-                embed.description = f"🐾 **Pet:** {pet_name}\n🗺️ **Mission:** {exp_type}\n⏱️ **Time Remaining:** {time_str}"
-                embed.color = discord.Color.gold()
-
-        await interaction.response.send_message(embed=embed)
-
-    @app_commands.command(name="claim-expedition", description="Claim rewards from your completed pet expedition.")
-    async def claim_expedition(self, interaction: discord.Interaction):
-        user_id = str(interaction.user.id)
-        data = load_pets_data()
-        user_data = _normalize_user_data(data, user_id)
-        expedition = user_data.get("expedition")
-
-        if not expedition:
-            await interaction.response.send_message("❌ Your pet isn't currently on an expedition!", ephemeral=True)
-            return
-
-        remaining = int(expedition["finish_time"] - time.time())
-        if remaining > 0:
-            mins, secs = divmod(remaining, 60)
-            hours, mins = divmod(mins, 60)
-            time_str = f"{hours}h {mins}m {secs}s" if hours > 0 else f"{mins}m {secs}s"
-            await interaction.response.send_message(f"⏳ Your pet is still on their expedition! Return in **{time_str}**.", ephemeral=True)
-            return
-
-        unlocked = part1_unlocked()
-        exp_table = get_active_expedition_types(unlocked)
-        exp_type = expedition["type"]
-        pet_id = expedition.get("pet_id")
-        pet_name = expedition["pet_name"]
-
-        active_pet = user_data.get("active_pet")
-
-        if not unlocked:
-            fallback = LEGACY_EXPEDITION_TYPES.get(exp_type, LEGACY_EXPEDITION_TYPES["Short Patrol"])
-            coins_earned = int(fallback["base_coins"])
-            loot_item = None
-            loot_qty = 0
-            xp_gained = 0
-            level_result = {"leveled_up": False, "new_level": 1, "newly_unlocked": []}
-        else:
-            info = exp_table.get(exp_type, PART_1_EXPEDITION_TYPES["Quick Scout"])
-            coins_earned = int(_weighted_choice(info.get("coin_pool", []), "amount") or 0)
-            loot_item = _weighted_choice(info.get("loot_pool", []), "item")
-            loot_qty = 0
-            if loot_item:
-                for entry in info.get("loot_pool", []):
-                    if entry.get("item") == loot_item:
-                        loot_qty = int(entry.get("qty", 1))
-                        break
-
-            target_pet = None
-            if pet_id:
-                target_pet = next((p for p in user_data.get("inventory", []) if p.get("pet_id") == pet_id), None)
-            if target_pet is None:
-                target_pet = next((p for p in user_data.get("inventory", []) if p.get("name") == pet_name), None)
-
-            xp_gained = int(info.get("pet_xp", 25))
-            level_result = {"leveled_up": False, "new_level": 1, "newly_unlocked": []}
-            if target_pet is not None:
-                level_result = _apply_pet_xp(target_pet, xp_gained)
-                if active_pet and active_pet.get("pet_id") == target_pet.get("pet_id"):
-                    user_data["active_pet"] = target_pet
-
-        # Apply coin bonuses from active pet buffs
-        if active_pet:
-            coins_earned = int(coins_earned * _get_expedition_coin_multiplier(active_pet.get("name"), unlocked))
-
-        player = get_player(user_id)
-        player["wallet"] = player.get("wallet", 0) + coins_earned
-        if loot_item and loot_qty > 0:
-            materials = player.setdefault("materials", {})
-            materials[loot_item] = materials.get(loot_item, 0) + loot_qty
-        update_player(user_id, player)
-
-        # Clear expedition slot
-        user_data["expedition"] = None
-        save_pets_data(data)
-
-        embed = discord.Embed(
-            title="🎁 Expedition Successful!",
-            description=f"**{pet_name}** returned safely from the **{exp_type}** with loot!",
-            color=discord.Color.gold()
-        )
-        embed.add_field(name="💰 Coins Earned", value=f"🪙 {coins_earned:,} Coins (added to wallet)", inline=True)
-        if unlocked and xp_gained > 0:
-            embed.add_field(name="⭐ Pet XP", value=f"+{xp_gained} XP (Lv.{level_result['new_level']})", inline=True)
-        if loot_item and loot_qty > 0:
-            embed.add_field(name="🎒 Material Loot", value=f"{loot_qty}x `{loot_item}`", inline=False)
-        if unlocked and level_result["leveled_up"]:
-            move_note = ""
-            if level_result["newly_unlocked"]:
-                move_note = f"\n✨ **New Move(s):** {', '.join(level_result['newly_unlocked'])}"
-            embed.add_field(
-                name="🎉 Level Up!",
-                value=f"**{pet_name}** reached **Level {level_result['new_level']}**!{move_note}",
-                inline=False
-            )
-        await interaction.response.send_message(embed=embed)
-
-    @app_commands.command(name="pet-pvp", description="Challenge a sparring match or PvP battle with your active pet.")
-    async def pet_pvp(self, interaction: discord.Interaction, opponent: discord.Member | None = None):
-        if not part1_unlocked():
-            await interaction.response.send_message(
-                "🔒 **Pet PvP & Sparring** is gated until **Pets Update Part 1** on **Friday, December 4, 2026 at 10:00 AM UTC**!",
-                ephemeral=True
-            )
-            return
-
-        user_id = str(interaction.user.id)
-        data = load_pets_data()
-        user_data = _normalize_user_data(data, user_id)
-        active_pet = user_data.get("active_pet")
-
-        if not active_pet:
-            await interaction.response.send_message(
-                "❌ Equip a pet with `/equip` before starting a pet match!",
-                ephemeral=True
-            )
-            return
-
-        target_label = opponent.display_name if opponent else "Training Dummy"
-        moves_str = ", ".join(active_pet.get("equipped_moves", [])) or "Basic Tackle"
-        await interaction.response.send_message(
-            f"⚔️ **{active_pet['name']}** (Lv.{active_pet['level']}) stepped into the ring against **{target_label}**! Equipped moves: {moves_str}."
-        )
-
-
-async def setup(bot):
-    await bot.add_cog(PetsCog(bot))
