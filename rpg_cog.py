@@ -627,7 +627,7 @@ class RpgCog(commands.Cog):
         return True, f"🏦 Deposited **🪙 {amount:,}** coins into your bank!", self.build_balance_embed(uid, display_name)
 
 def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
-        p = get_player(uid)
+p = get_player(uid)
         wallet = p.get("wallet", 0)
         bank = p.get("bank", 0)
 
@@ -637,7 +637,7 @@ def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
             cleaned = raw_amount.replace(",", "")
             if not cleaned.isdigit():
                 return False, "❌ Enter a positive number or `all`.", None
-amount = int(cleaned)
+            amount = int(cleaned)
 
         if amount <= 0:
             return False, "❌ You don't have any coins in your bank to withdraw!", None
