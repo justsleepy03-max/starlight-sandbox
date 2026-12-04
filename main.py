@@ -17,6 +17,7 @@ class StarlightBot(commands.Bot):
         command_prefix=commands.when_mentioned_or("v!", "V!"),
         intents=intents,
         case_insensitive=True,
+        help_command=None,
     )
     self._has_printed_ready = False
 
