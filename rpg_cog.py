@@ -3,7 +3,6 @@ import json
 import random
 import time
 import discord
-from discord import app_commands
 from discord.ext import commands
 from database import get_player, update_player
 from items import ARMORS, SWORDS
@@ -49,6 +48,7 @@ BETA_BUNDLE_ITEMS = {
     "crystal shard": 10,
 }
 
+
 def load_pets_data():
     if not os.path.exists(PETS_FILE):
         return {}
@@ -58,21 +58,22 @@ def load_pets_data():
     except json.JSONDecodeError:
         return {}
 
+
 def get_cooldown_multiplier(user_id):
     """Checks user's active pet and returns cooldown multiplier (e.g. 0.90 for -10%)."""
     data = load_pets_data()
     user_data = data.get(str(user_id), {})
     active_pet = user_data.get("active_pet")
-    
+
     if not active_pet:
         return 1.0
-    
+
     pet_name = active_pet.get("name")
     if pet_name == "Starlight Celestial Spirit":
         return 0.90  # -10% cooldown
     elif pet_name == "Shadow Mouse":
         return 0.99  # -1% cooldown
-        
+
     return 1.0
 
 QUEST_POOL = [
@@ -98,32 +99,32 @@ AREA_BIOMES = {
     12: {"name": "Celestial Sanctuary", "drop": "starlight essence"},
     13: {"name": "Abyssal Depths", "drop": "void matter"},
     14: {"name": "Mythic Overgrowth", "drop": "world-tree sap"},
-    15: {"name": "The Transcendence Core", "drop": "singularity core"}
+    15: {"name": "The Transcendence Core", "drop": "singularity core"},
 }
 
 AREA_UNLOCKS = {
-    1: "Default: /hunt, /adventure, /gather wood, /gather fish, /shop, /inventory, /quest view",
-    2: "/enchant, /area, /training",
-    3: "/axe, /net, /pickup",
-    4: "/ladder, /guild, /farm",
-    5: "/gather mine, /multidice, /cook, /casino",
-    6: "/bowsaw, /boat, /pickaxe",
-    7: "/refine, /big arena, /alchemy",
-    8: "/tractor, /wheel",
-    9: "/chainsaw, /bigboat",
-    10: "/drill, /minintboss",
-    11: "/time travel, /forge, /greenhouse",
-    12: "/dynamite, /pets, /petadventure, /ultraining, /badge",
-    13: "/transmute, /hardmode hunt",
-    14: "/hardmode adventure, /big dice",
-    15: "/time jump, /transcend"
+    1: "Default: v!hunt, v!adventure, v!gather wood, v!gather fish, v!shop, v!inventory, v!quest view",
+    2: "v!enchant, v!area, v!training",
+    3: "v!axe, v!net, v!pickup",
+    4: "v!ladder, v!guild, v!farm",
+    5: "v!gather mine, v!multidice, v!cook, v!casino",
+    6: "v!bowsaw, v!boat, v!pickaxe",
+    7: "v!refine, v!big arena, v!alchemy",
+    8: "v!tractor, v!wheel",
+    9: "v!chainsaw, v!bigboat",
+    10: "v!drill, v!minintboss",
+    11: "v!time travel, v!forge, v!greenhouse",
+    12: "v!dynamite, v!pets, v!petadventure, v!ultraining, v!badge",
+    13: "v!transmute, v!hardmode hunt",
+    14: "v!hardmode adventure, v!big dice",
+    15: "v!time jump, v!transcend",
 }
 
 AREA_LEVEL_REQUIREMENTS = {
     1: 1, 2: 3, 3: 6, 4: 9, 5: 12, 6: 15, 7: 18, 8: 21, 9: 24, 10: 27, 11: 30, 12: 33, 13: 36, 14: 39, 15: 42
 }
 
-# --- INTERACTIVE VIEWS & MODALS ---
+
 class GearSelect(discord.ui.Select):
     def __init__(self, cog, user_id: str, slot: str, current_tier: int):
         self.cog = cog
@@ -166,7 +167,7 @@ class GearSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This gear menu doesn't belong to you! Use `/profile` to open your own.",
+                "❌ This gear menu doesn't belong to you! Use `v!profile` to open your own.",
                 ephemeral=True,
             )
             return
@@ -202,7 +203,6 @@ class GearSelect(discord.ui.Select):
 
         await interaction.response.edit_message(content=msg, view=None)
 
-
 class GearSelectView(discord.ui.View):
     def __init__(self, cog, user_id: str, slot: str, current_tier: int):
         super().__init__(timeout=120)
@@ -212,7 +212,7 @@ class GearSelectView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This gear menu doesn't belong to you! Use `/profile` to open your own.",
+                "❌ This gear menu doesn't belong to you! Use `v!profile` to open your own.",
                 ephemeral=True,
             )
             return False
@@ -227,7 +227,10 @@ class RPGActionView(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
-            await interaction.response.send_message("❌ This action menu doesn't belong to you! Use `/profile` to open your own.", ephemeral=True)
+            await interaction.response.send_message(
+                "❌ This action menu doesn't belong to you! Use `v!profile` to open your own.",
+                ephemeral=True,
+            )
             return False
         return True
 
@@ -258,7 +261,7 @@ class RPGActionView(discord.ui.View):
             ephemeral=True,
         )
 
-    @discord.ui.button(label="🛡️ Armor", style=discord.ButtonStyle.secondary, custom_id="rpg_equip_armor")
+@discord.ui.button(label="🛡️ Armor", style=discord.ButtonStyle.secondary, custom_id="rpg_equip_armor")
     async def equip_armor_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         p = get_player(self.user_id)
         current_tier = int(p.get("armor_tier", 1)) if isinstance(p, dict) else 1
@@ -301,7 +304,7 @@ class AreaSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This travel menu doesn't belong to you! Use `/area` to open your own.",
+                "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
                 ephemeral=True,
             )
             return
@@ -318,7 +321,7 @@ class AreaSelect(discord.ui.Select):
             )
             return
 
-        p["area"] = chosen_area
+p["area"] = chosen_area
         update_player(self.user_id, p)
 
         embed = self.cog.build_area_embed(p, unlocked)
@@ -343,7 +346,7 @@ class AreaTravelView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This travel menu doesn't belong to you! Use `/area` to open your own.",
+                "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
                 ephemeral=True,
             )
             return False
@@ -370,7 +373,7 @@ class EconomyAmountModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This economy menu doesn't belong to you! Use `/economy` to open your own.",
+                "❌ This economy menu doesn't belong to you! Use `v!economy` to open your own.",
                 ephemeral=True,
             )
             return
@@ -398,7 +401,7 @@ class EconomyView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
-                "❌ This economy menu doesn't belong to you! Use `/economy` to open your own.",
+                "❌ This economy menu doesn't belong to you! Use `v!economy` to open your own.",
                 ephemeral=True,
             )
             return False
@@ -436,24 +439,24 @@ class HelpView(discord.ui.View):
         embed.add_field(
             name="Actions & Hub",
             value=(
-                "`/profile` - View stats & action hub\n"
-                "`/hunt` - Hunt monsters in current biome\n"
-                "`/adventure` - Embark on an epic adventure\n"
-                "`/gather wood` / `fish` / `mine` - Gather resources in your biome\n"
-                "`/heal` - Use potions or life boosts to recover HP"
+                "`v!profile` - View stats & action hub\n"
+                "`v!hunt` - Hunt monsters in current biome\n"
+                "`v!adventure` - Embark on an epic adventure\n"
+                "`v!gather wood` / `fish` / `mine` - Gather resources in your biome\n"
+                "`v!heal` - Use potions or life boosts to recover HP"
             ),
             inline=False,
         )
         embed.add_field(
             name="Progression & Economy",
             value=(
-                "`/area` - View biomes/unlocks or travel via dropdown menu\n"
-                "`/inventory` - Check items & materials\n"
-                "`/economy` - Balance, deposit & withdraw button hub\n"
-                "`/daily` - Claim daily coins\n"
-                "`/open` - Open loot boxes\n"
-                "`/quest view` / `claim` / `abandon` - Manage quests\n"
-                "`/givebundle` - Owner-only beta bundle reward command"
+                "`v!area` - View biomes/unlocks or travel via dropdown menu\n"
+                "`v!inventory` - Check items & materials\n"
+                "`v!economy` - Balance, deposit & withdraw button hub\n"
+                "`v!daily` - Claim daily coins\n"
+                "`v!open` - Open loot boxes\n"
+                "`v!quest view` / `claim` / `abandon` - Manage quests\n"
+                "`v!givebundle` - Owner-only beta bundle reward command"
             ),
             inline=False,
         )
@@ -462,36 +465,21 @@ class HelpView(discord.ui.View):
     @discord.ui.button(label="🗺️ Area Expansions", style=discord.ButtonStyle.success, custom_id="help_areas")
     async def areas_help(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = discord.Embed(title="🗺️ Starlight Sandbox - Area Expansions (Areas 2–15)", color=discord.Color.green())
-        embed.add_field(name="Early Biomes (Areas 2–6)", value="`/enchant`, `/training`, `/axe`, `/net`, `/pickup`, `/ladder`, `/farm`, `/multidice`, `/cook`, `/casino`, `/bowsaw`, `/boat`, `/pickaxe`", inline=False)
-        embed.add_field(name="Mid-High Biomes (Areas 7–12)", value="`/refine`, `/big_arena`, `/alchemy`, `/tractor`, `/wheel`, `/chainsaw`, `/bigboat`, `/drill`, `/minintboss`, `/time_travel`, `/temporal_forge`, `/greenhouse`, `/dynamite`, `/petadventure`, `/ultraining`, `/badge`", inline=False)
-        embed.add_field(name="Endgame Biomes (Areas 13–15)", value="`/transmute`, `/hardmode hunt`, `/hardmode adventure`, `/big_dice`, `/time_jump`, `/transcend`", inline=False)
+        embed.add_field(name="Early Biomes (Areas 2–6)", value="`v!enchant`, `v!training`, `v!axe`, `v!net`, `v!pickup`, `v!ladder`, `v!farm`, `v!multidice`, `v!cook`, `v!casino`, `v!bowsaw`, `v!boat`, `v!pickaxe`", inline=False)
+        embed.add_field(name="Mid-High Biomes (Areas 7–12)", value="`v!refine`, `v!big_arena`, `v!alchemy`, `v!tractor`, `v!wheel`, `v!chainsaw`, `v!bigboat`, `v!drill`, `v!minintboss`, `v!time_travel`, `v!temporal_forge`, `v!greenhouse`, `v!dynamite`, `v!petadventure`, `v!ultraining`, `v!badge`", inline=False)
+        embed.add_field(name="Endgame Biomes (Areas 13–15)", value="`v!transmute`, `v!hardmode hunt`, `v!hardmode adventure`, `v!big_dice`, `v!time_jump`, `v!transcend`", inline=False)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="🎉 Party Games", style=discord.ButtonStyle.secondary, custom_id="help_party")
     async def party_help(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = discord.Embed(title="🎉 Starlight Sandbox - Party Games Suite", color=discord.Color.gold())
-        embed.add_field(name="Interactive Games", value="`/cah` - Play Cards Against Humanity with buttons\n`/trivia` - Test knowledge with interactive buttons\n`/connect4` - Play Connect Four board with column buttons\n`/bingo` - Generate a community Bingo card", inline=False)
+        embed.add_field(name="Interactive Games", value="`v!cah` - Play Cards Against Humanity with buttons\n`v!trivia` - Test knowledge with interactive buttons\n`v!connect4` - Play Connect Four board with column buttons\n`v!bingo` - Generate a community Bingo card", inline=False)
         await interaction.response.edit_message(embed=embed, view=self)
 
 
 class RpgCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-
-    quest_group = app_commands.Group(
-        name="quest",
-        description="View, claim, or abandon your active RPG quest.",
-    )
-
-    gather_group = app_commands.Group(
-        name="gather",
-        description="Gather wood, fish, or mine ore in your current biome.",
-    )
-
-    hardmode_group = app_commands.Group(
-        name="hardmode",
-        description="High-risk, high-reward hardmode hunts and adventures (Area 13+).",
-    )
 
     def _sync_unlocked_area(self, p: dict) -> int:
         level = int(p.get("level", 1))
@@ -502,7 +490,7 @@ class RpgCog(commands.Cog):
                 eligible = area_id
         if eligible > unlocked:
             unlocked = eligible
-            p["unlocked_area"] = unlocked
+        p["unlocked_area"] = unlocked
         return unlocked
 
     def build_area_embed(self, p: dict, unlocked: int) -> discord.Embed:
@@ -547,7 +535,7 @@ class RpgCog(commands.Cog):
     def _check_level_up(self, p):
         xp_needed = p["level"] * 250
         messages = []
-        
+
         while p["xp"] >= xp_needed:
             p["xp"] -= xp_needed
             p["level"] += 1
@@ -558,7 +546,7 @@ class RpgCog(commands.Cog):
 
         current_level = p.get("level", 1)
         current_unlocked = p.get("unlocked_area", p.get("area", 1))
-        
+
         highest_eligible = 1
         for area_id, req_level in AREA_LEVEL_REQUIREMENTS.items():
             if current_level >= req_level:
@@ -574,10 +562,10 @@ class RpgCog(commands.Cog):
     def _get_gear_multipliers(self, p):
         sword_origin = p.get("sword_origin", "shop")
         armor_origin = p.get("armor_origin", "shop")
-        
-        coin_mult = 1.15 if sword_origin == "crafted" else 1.0     # Crafted swords give +15% hunt coins
-        gathering_mult = 1.25 if armor_origin == "crafted" else 1.0 # Crafted armor gives +25% gathering yield
-        
+
+        coin_mult = 1.15 if sword_origin == "crafted" else 1.0  # Crafted swords give +15% hunt coins
+        gathering_mult = 1.25 if armor_origin == "crafted" else 1.0  # Crafted armor gives +25% gathering yield
+
         return coin_mult, gathering_mult
 
     def _calculate_enemy_damage(self, p, encounter_type="mob"):
@@ -661,9 +649,9 @@ class RpgCog(commands.Cog):
         update_player(uid, p)
         return True, f"💸 Withdrew **🪙 {amount:,}** coins to your wallet!", self.build_balance_embed(uid, display_name)
 
-    @discord.app_commands.command(name="daily", description="Claim your daily 500 coins reward (24-hour cooldown).")
-    async def daily(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
+    @commands.command(name="daily")
+    async def daily(self, ctx: commands.Context):
+        uid = str(ctx.author.id)
         p = get_player(uid)
         now = time.time()
         last_daily = p.get("last_daily", 0)
@@ -678,9 +666,8 @@ class RpgCog(commands.Cog):
             remaining = int(DAILY_COOLDOWN_SECONDS - elapsed)
             hours, rem = divmod(remaining, 3600)
             minutes, seconds = divmod(rem, 60)
-            await interaction.response.send_message(
-                f"⏳ You've already claimed your daily reward! Come back in **{hours}h {minutes}m {seconds}s**.",
-                ephemeral=True,
+            await ctx.send(
+                f"⏳ You've already claimed your daily reward! Come back in **{hours}h {minutes}m {seconds}s**."
             )
             return
 
@@ -689,36 +676,21 @@ class RpgCog(commands.Cog):
         level_msg = self._check_level_up(p)
         update_player(uid, p)
 
-        await interaction.response.send_message(
+        await ctx.send(
             f"🎁 **Daily Reward Claimed!** You received **+🪙 {DAILY_COIN_REWARD:,}** coins in your wallet.{level_msg}"
         )
 
-    @discord.app_commands.command(
-        name="givebundle",
-        description="Owner only: Give a custom beta tester bundle with coins and items."
-    )
-    @app_commands.default_permissions(administrator=True)
-    @app_commands.describe(
-        member="Beta tester to receive the bundle",
-        coins="Bonus coins to add to their wallet",
-        include_pack="Include the multi-item beta pack (default True)",
-        bundle_name="Optional custom name for the bundle",
-    )
+    @commands.command(name="givebundle")
+    @commands.is_owner()
     async def givebundle(
         self,
-        interaction: discord.Interaction,
+        ctx: commands.Context,
         member: discord.Member,
         coins: int = 5000,
         include_pack: bool = True,
+        *,
         bundle_name: str = "Patch 4/5 Beta Tester Bundle",
     ):
-        if not await self.bot.is_owner(interaction.user):
-            await interaction.response.send_message(
-                "❌ Only the bot owner can use `/givebundle`.",
-                ephemeral=True,
-            )
-            return
-
         uid = str(member.id)
         p = get_player(uid)
         inv = p.setdefault("inventory", {})
@@ -740,39 +712,36 @@ class RpgCog(commands.Cog):
         level_msg = self._check_level_up(p)
         update_player(uid, p)
 
-        await interaction.response.send_message(
+        await ctx.send(
             f"🎁 Granted **{bundle_name}** to {member.mention}! "
             f"+🪙 **{coins:,}** coins and **{granted_count}** item types added to inventory.{level_msg}"
         )
 
-    @discord.app_commands.command(name="economy", description="Check your balance, deposit coins, or withdraw coins using buttons.")
-    async def economy(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        embed = self.build_balance_embed(uid, interaction.user.display_name)
+    @commands.command(name="economy")
+    async def economy(self, ctx: commands.Context):
+        uid = str(ctx.author.id)
+        embed = self.build_balance_embed(uid, ctx.author.display_name)
         view = EconomyView(self, uid)
-        await interaction.response.send_message(embed=embed, view=view)
+        await ctx.send(embed=embed, view=view)
 
-    @discord.app_commands.command(name="help", description="View all available Starlight Sandbox commands and games.")
-    async def help(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
+    @commands.command(name="help")
+    async def help(self, ctx: commands.Context):
+        uid = str(ctx.author.id)
         embed = discord.Embed(
-            title="🌟 Starlight Sandbox - Help Hub", 
-            description="Select a category using the buttons below to explore the core RPG loop, area-locked expansion commands, and party games!", 
-            color=discord.Color.blurple()
+            title="🌟 Starlight Sandbox - Help Hub",
+            description="Select a category using the buttons below to explore the core RPG loop, area-locked expansion commands, and party games!",
+            color=discord.Color.blurple(),
         )
         embed.set_footer(text="Starlight Community Bot • Button Navigation")
         view = HelpView(self, uid)
-        await interaction.response.send_message(embed=embed, view=view)
+        await ctx.send(embed=embed, view=view)
 
-    @discord.app_commands.command(name="profile", description="Check your RPG character stats, gear, and action buttons.")
-    async def profile(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
+    @commands.command(name="profile")
+    async def profile(self, ctx: commands.Context):
+        uid = str(ctx.author.id)
         p = get_player(uid)
         if not isinstance(p, dict) or not p:
-            await interaction.response.send_message(
-                "❌ No RPG profile found yet. Try running a starter command like `/daily` or `/hunt` first!",
-                ephemeral=True,
-            )
+            await ctx.send("❌ No RPG profile found yet. Try running a starter command like `v!daily` or `v!hunt` first!")
             return
 
         area = int(p.get("area", 1))
@@ -794,386 +763,28 @@ class RpgCog(commands.Cog):
         wallet = int(p.get("wallet", 0))
         bank = int(p.get("bank", 0))
 
-        embed = discord.Embed(title=f"✨ {interaction.user.display_name}'s Profile & Action Hub", color=discord.Color.blurple())
+        embed = discord.Embed(title=f"✨ {ctx.author.display_name}'s RPG Profile", color=discord.Color.blurple())
         embed.add_field(
-            name="PROGRESS",
+            name="Stats",
             value=(
-                f"**Level:** {level} ({xp:,}/{level * 250:,} XP)\n"
-                f"**Current Biome:** Area {area} ({biome})\n"
-                f"**Highest Unlocked Area:** Tier {unlocked_area}"
+                f"⭐ **Level:** {level} (`{xp}` / `{level * 250}` XP)\n"
+                f"❤️ **HP:** `{hp}` / `{max_hp}`\n"
+                f"🗺️ **Area:** {area} (**{biome}**) • Unlocked: **Area {unlocked_area}**"
             ),
             inline=False,
         )
-        embed.add_field(name="STATS", value=f"❤️ **HP:** {hp:,}/{max_hp:,}", inline=False)
         embed.add_field(
-            name="GEAR",
+            name="Equipped Gear",
             value=(
-                f"⚔️ **Sword:** T{sword_tier} — {sword_name} {s_origin}\n"
-                f"🛡️ **Armor:** T{armor_tier} — {armor_name} {a_origin}"
+                f"⚔️ **Weapon:** T{sword_tier} {sword_name} `{s_origin}`\n"
+                f"🛡️ **Armor:** T{armor_tier} {armor_name} `{a_origin}`"
             ),
             inline=False,
         )
-        embed.add_field(name="CURRENCY", value=f"🪙 **Wallet:** {wallet:,}\n🏛️ **Bank:** {bank:,}", inline=False)
-        embed.set_footer(text="Use the interactive buttons below to play or swap your equipped sword/armor!")
-
+        embed.add_field(
+            name="Wealth",
+            value=f"🪙 **Wallet:** {wallet:,} • 🏛️ **Bank:** {bank:,}",
+            inline=False,
+        )
         view = RPGActionView(self, uid)
-        await interaction.response.send_message(embed=embed, view=view)
-
-    @discord.app_commands.command(name="area", description="View unlocked areas or select a biome from the dropdown to travel.")
-    @app_commands.describe(area="Optional area number (1–15) to travel directly")
-    async def area(self, interaction: discord.Interaction, area: int | None = None):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        unlocked = self._sync_unlocked_area(p)
-        current_area = int(p.get("area", 1))
-
-        if area is None:
-            update_player(uid, p)
-            embed = self.build_area_embed(p, unlocked)
-            view = AreaTravelView(self, uid, current_area, unlocked)
-            await interaction.response.send_message(embed=embed, view=view)
-            return
-
-        if area < 1 or area > 15:
-            await interaction.response.send_message("❌ Choose an area between **1** and **15**.", ephemeral=True)
-            return
-
-        if area > unlocked:
-            req_lvl = AREA_LEVEL_REQUIREMENTS.get(area, 1)
-            await interaction.response.send_message(
-                f"🔒 **Area {area}** is locked! Reach **Level {req_lvl}** (highest unlocked: **Area {unlocked}**).",
-                ephemeral=True,
-            )
-            return
-
-        p["area"] = area
-        update_player(uid, p)
-        biome_name = AREA_BIOMES.get(area, {}).get("name", "Unknown Biome")
-        unlock_info = AREA_UNLOCKS.get(area, "")
-        unlock_line = f"\n🔓 *Unlocks:* {unlock_info}" if unlock_info else ""
-        await interaction.response.send_message(f"🧭 Traveled to **Area {area} — {biome_name}**!{unlock_line}")
-
-    @discord.app_commands.command(name="heal", description="Use a healing bottle, elixir, or life flask from your inventory to restore HP.")
-    @app_commands.describe(item_name="Healing item to use (e.g. minor hp bottle, starlight elixir)", quantity="How many to use (default 1)")
-    async def heal(self, interaction: discord.Interaction, item_name: str = None, quantity: int = 1):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        inv = p.setdefault("inventory", {})
-
-        if quantity < 1:
-            await interaction.response.send_message("❌ Quantity must be at least 1!", ephemeral=True)
-            return
-
-        if item_name:
-            chosen = item_name.lower().strip()
-            if chosen not in HEALING_ITEMS:
-                await interaction.response.send_message(
-                    "❌ That isn't a valid healing item! Check `/shop` Page 2 for available HP bottles, elixirs, and flasks.",
-                    ephemeral=True
-                )
-                return
-        else:
-            chosen = next((k for k in HEALING_PRIORITY if inv.get(k, 0) > 0), None)
-            if not chosen:
-                await interaction.response.send_message(
-                    "❌ You don't have any healing bottles or elixirs in your inventory! Grab some from `/shop`.",
-                    ephemeral=True
-                )
-                return
-
-        owned = inv.get(chosen, 0)
-        if owned < quantity:
-            await interaction.response.send_message(
-                f"❌ You only have **{owned}x {chosen.title()}** in your inventory!",
-                ephemeral=True
-            )
-            return
-
-        stats = HEALING_ITEMS[chosen]
-        inv[chosen] -= quantity
-        if inv[chosen] <= 0:
-            del inv[chosen]
-
-        max_hp_gain = stats["max_hp_boost"] * quantity
-        if max_hp_gain > 0:
-            p["max_hp"] = p.get("max_hp", 100) + max_hp_gain
-
-        heal_amount = stats["heal"] * quantity
-        current_hp = p.get("hp", p.get("max_hp", 100))
-        p["hp"] = min(p.get("max_hp", 100), current_hp + heal_amount)
-
-        update_player(uid, p)
-
-        boost_text = f" | 📈 **+{max_hp_gain} Max HP**" if max_hp_gain > 0 else ""
-        await interaction.response.send_message(
-            f"🧪 Used **{quantity}x {chosen.title()}**! Restored **+{heal_amount} HP**{boost_text} — Now at **{p['hp']}/{p['max_hp']} HP**."
-        )
-
-    @discord.app_commands.command(name="hunt", description="Hunt monsters in your current biome.")
-    async def hunt(self, interaction: discord.Interaction):
-        await self.execute_hunt(interaction)
-
-    async def execute_hunt(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        inv = p.setdefault("inventory", {})
-        area = p.get("area", 1)
-        biome = AREA_BIOMES.get(area, {})
-        biome_name = biome.get("name", "Unknown Biome")
-        biome_drop = biome.get("drop", "common material")
-        
-        coin_mult, _ = self._get_gear_multipliers(p)
-        sword_bonus = p.get("sword_tier", 1) * 8
-        earned_coins = int(((random.randint(20, 45) + sword_bonus) * area) * coin_mult)
-        earned_xp = random.randint(15, 30) * area
-        drop_qty = random.randint(1, 3) * area
-        
-        p["wallet"] = p.get("wallet", 0) + earned_coins
-        p["xp"] = p.get("xp", 0) + earned_xp
-        inv[biome_drop] = inv.get(biome_drop, 0) + drop_qty
-
-        dmg_taken = self._calculate_enemy_damage(p, encounter_type="mob")
-        max_hp = p.get("max_hp", 100)
-        cur_hp = p.get("hp", max_hp)
-        if dmg_taken > 0:
-            p["hp"] = max(0, cur_hp - dmg_taken)
-            hp_msg = f" | 💔 Took **{dmg_taken}** DMG ({p['hp']}/{max_hp} HP)"
-        else:
-            hp_msg = f" | 🛡️ Dodged! ({cur_hp}/{max_hp} HP)"
-        
-        self._update_quest_progress(p, "hunt", 1)
-        self._advance_biome_quest(p, "hunt", 1)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-        
-        crafted_tag = " (✨ Crafted Bonus!)" if p.get("sword_origin") == "crafted" else ""
-        low_hp_tip = "\n⚠️ *Low HP! Use `/heal` to patch yourself up.*" if p["hp"] <= max(10, int(p["max_hp"] * 0.25)) else ""
-        await interaction.response.send_message(
-            f"⚔️ **Hunt in {biome_name}**: +🪙 {earned_coins:,}{crafted_tag} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{hp_msg}{level_msg}{low_hp_tip}",
-            ephemeral=False
-        )
-
-    @discord.app_commands.command(name="adventure", description="Embark on an epic adventure in your current biome.")
-    async def adventure(self, interaction: discord.Interaction):
-        await self.execute_adventure(interaction)
-
-    async def execute_adventure(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        inv = p.setdefault("inventory", {})
-        area = p.get("area", 1)
-        biome = AREA_BIOMES.get(area, {})
-        biome_name = biome.get("name", "Unknown Biome")
-        biome_drop = biome.get("drop", "common material")
-        
-        coin_mult, _ = self._get_gear_multipliers(p)
-        sword_bonus = p.get("sword_tier", 1) * 20
-        earned_coins = int(((random.randint(80, 180) + sword_bonus) * area) * coin_mult)
-        earned_xp = random.randint(60, 130) * area
-        drop_qty = random.randint(3, 7) * area
-        
-        p["wallet"] = p.get("wallet", 0) + earned_coins
-        p["xp"] = p.get("xp", 0) + earned_xp
-        inv[biome_drop] = inv.get(biome_drop, 0) + drop_qty
-
-        self._update_quest_progress(p, "adventure", 1)
-        self._advance_biome_quest(p, "adventure", 1)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-        
-        await interaction.response.send_message(f"🗺️ **Adventure in {biome_name}**: +🪙 {earned_coins:,} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{level_msg}", ephemeral=False)
-
-    # --- GATHERING COMMANDS & PROFILE BUTTON HANDLERS ---
-    async def execute_chop(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        inv = p.setdefault("inventory", {})
-        area = p.get("area", 1)
-        biome = AREA_BIOMES.get(area, {})
-        biome_name = biome.get("name", "Unknown Biome")
-        biome_drop = biome.get("drop", "soft bark")
-
-        _, gather_mult = self._get_gear_multipliers(p)
-        wood_qty = max(1, int(random.randint(3, 6) * area * gather_mult))
-        bonus_qty = max(1, int(random.randint(1, 2) * gather_mult))
-        earned_xp = random.randint(10, 22) * area
-
-        inv["wood"] = inv.get("wood", 0) + wood_qty
-        inv[biome_drop] = inv.get(biome_drop, 0) + bonus_qty
-        p["xp"] = p.get("xp", 0) + earned_xp
-
-        self._update_quest_progress(p, "chop", wood_qty)
-        self._advance_biome_quest(p, "chop", wood_qty)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-
-        crafted_tag = " (✨ Crafted Armor Bonus!)" if p.get("armor_origin") == "crafted" else ""
-        await interaction.response.send_message(
-            f"🪓 **Chopped in {biome_name}**: +{wood_qty}x Wood | +{bonus_qty}x {biome_drop.title()}{crafted_tag} | +⭐ {earned_xp:,} XP{level_msg}",
-            ephemeral=False,
-        )
-
-    async def execute_fish(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        inv = p.setdefault("inventory", {})
-        area = p.get("area", 1)
-        biome = AREA_BIOMES.get(area, {})
-        biome_name = biome.get("name", "Unknown Biome")
-        biome_drop = biome.get("drop", "river pearl")
-
-        _, gather_mult = self._get_gear_multipliers(p)
-        fish_qty = max(1, int(random.randint(2, 5) * area * gather_mult))
-        bonus_qty = max(1, int(random.randint(1, 2) * gather_mult))
-        earned_xp = random.randint(10, 22) * area
-
-        inv["fish"] = inv.get("fish", 0) + fish_qty
-        inv[biome_drop] = inv.get(biome_drop, 0) + bonus_qty
-        p["xp"] = p.get("xp", 0) + earned_xp
-
-        self._update_quest_progress(p, "fish", fish_qty)
-        self._advance_biome_quest(p, "fish", fish_qty)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-
-        crafted_tag = " (✨ Crafted Armor Bonus!)" if p.get("armor_origin") == "crafted" else ""
-        await interaction.response.send_message(
-            f"🎣 **Fished in {biome_name}**: +{fish_qty}x Fish | +{bonus_qty}x {biome_drop.title()}{crafted_tag} | +⭐ {earned_xp:,} XP{level_msg}",
-            ephemeral=False,
-        )
-
-    async def execute_mine(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        area = p.get("area", 1)
-        if area < 5:
-            await interaction.response.send_message(
-                "❌ Mining unlocks in **Area 5 (Crystal Caverns)** or higher!",
-                ephemeral=True,
-            )
-            return
-
-        inv = p.setdefault("inventory", {})
-        biome = AREA_BIOMES.get(area, {})
-        biome_name = biome.get("name", "Unknown Biome")
-        biome_drop = biome.get("drop", "crystal shard")
-
-        _, gather_mult = self._get_gear_multipliers(p)
-        ore_qty = max(1, int(random.randint(2, 5) * area * gather_mult))
-        bonus_qty = max(1, int(random.randint(1, 2) * gather_mult))
-        earned_xp = random.randint(14, 28) * area
-
-        inv["iron ore"] = inv.get("iron ore", 0) + ore_qty
-        inv[biome_drop] = inv.get(biome_drop, 0) + bonus_qty
-        p["xp"] = p.get("xp", 0) + earned_xp
-
-        self._update_quest_progress(p, "mine", ore_qty)
-        self._advance_biome_quest(p, "mine", ore_qty)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-
-        crafted_tag = " (✨ Crafted Armor Bonus!)" if p.get("armor_origin") == "crafted" else ""
-        await interaction.response.send_message(
-            f"⛏️ **Mined in {biome_name}**: +{ore_qty}x Iron Ore | +{bonus_qty}x {biome_drop.title()}{crafted_tag} | +⭐ {earned_xp:,} XP{level_msg}",
-            ephemeral=False,
-        )
-
-    @gather_group.command(name="wood", description="Chop wood in your current biome.")
-    async def gather_wood(self, interaction: discord.Interaction):
-        await self.execute_chop(interaction)
-
-    @gather_group.command(name="fish", description="Catch fish in your current biome.")
-    async def gather_fish(self, interaction: discord.Interaction):
-        await self.execute_fish(interaction)
-
-    @gather_group.command(name="mine", description="Mine iron ore and gems in your current biome (Requires Area 5+).")
-    async def gather_mine(self, interaction: discord.Interaction):
-        await self.execute_mine(interaction)
-
-    @hardmode_group.command(name="hunt", description="Hunt hardmode monsters in your current biome (Requires Area 13+).")
-    async def hardmode_hunt(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        area = p.get("area", 1)
-        if area < 13:
-            await interaction.response.send_message(
-                "❌ Hardmode Hunt requires you to be in **Area 13 (Abyssal Depths)** or higher!",
-                ephemeral=True,
-            )
-            return
-
-        biome = AREA_BIOMES.get(area, {})
-        biome_drop = biome.get("drop", "common material")
-
-        coin_mult, _ = self._get_gear_multipliers(p)
-        sword_bonus = p.get("sword_tier", 1) * 16
-        earned_coins = int(((random.randint(45, 95) + sword_bonus) * area) * 1.5 * coin_mult)
-        earned_xp = int(random.randint(35, 65) * area * 1.5)
-        drop_qty = max(1, int(random.randint(2, 5) * area * 1.5))
-
-        p["wallet"] = p.get("wallet", 0) + earned_coins
-        p["xp"] = p.get("xp", 0) + earned_xp
-        inv = p.setdefault("inventory", {})
-        inv[biome_drop] = inv.get(biome_drop, 0) + drop_qty
-
-        dmg_taken = self._calculate_enemy_damage(p, encounter_type="miniboss")
-        max_hp = p.get("max_hp", 100)
-        cur_hp = p.get("hp", max_hp)
-        if dmg_taken > 0:
-            p["hp"] = max(0, cur_hp - dmg_taken)
-            hp_msg = f" | 💔 Took **{dmg_taken}** DMG ({p['hp']}/{max_hp} HP)"
-        else:
-            hp_msg = f" | 🛡️ Dodged! ({cur_hp}/{max_hp} HP)"
-
-        self._update_quest_progress(p, "hunt", 1)
-        self._advance_biome_quest(p, "hunt", 1)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-
-        crafted_tag = " (✨ Crafted Bonus!)" if p.get("sword_origin") == "crafted" else ""
-        low_hp_tip = "\n⚠️ *Low HP! Use `/heal` to patch yourself up.*" if p["hp"] <= max(10, int(p["max_hp"] * 0.25)) else ""
-        await interaction.response.send_message(
-            f"🔥 **Hardmode Hunt in {biome.get('name', 'Unknown Biome')}**: +🪙 {earned_coins:,}{crafted_tag} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{hp_msg}{level_msg}{low_hp_tip}",
-            ephemeral=False,
-        )
-
-    @hardmode_group.command(name="adventure", description="Embark on a hardmode adventure in your current biome (Requires Area 14+).")
-    async def hardmode_adventure(self, interaction: discord.Interaction):
-        uid = str(interaction.user.id)
-        p = get_player(uid)
-        area = p.get("area", 1)
-        if area < 14:
-            await interaction.response.send_message(
-                "❌ Hardmode Adventure requires you to be in **Area 14 (Mythic Overgrowth)** or higher!",
-                ephemeral=True,
-            )
-            return
-
-        biome = AREA_BIOMES.get(area, {})
-        biome_drop = biome.get("drop", "common material")
-
-        coin_mult, _ = self._get_gear_multipliers(p)
-        sword_bonus = p.get("sword_tier", 1) * 40
-        earned_coins = int(((random.randint(160, 340) + sword_bonus) * area) * 1.5 * coin_mult)
-        earned_xp = int(random.randint(120, 240) * area * 1.5)
-        drop_qty = max(1, int(random.randint(5, 11) * area * 1.5))
-
-        p["wallet"] = p.get("wallet", 0) + earned_coins
-        p["xp"] = p.get("xp", 0) + earned_xp
-        inv = p.setdefault("inventory", {})
-        inv[biome_drop] = inv.get(biome_drop, 0) + drop_qty
-
-        self._update_quest_progress(p, "adventure", 1)
-        self._advance_biome_quest(p, "adventure", 1)
-        level_msg = self._check_level_up(p)
-        update_player(uid, p)
-
-        crafted_tag = " (✨ Crafted Bonus!)" if p.get("sword_origin") == "crafted" else ""
-        await interaction.response.send_message(
-            f"🔥 **Hardmode Adventure in {biome.get('name', 'Unknown Biome')}**: +🪙 {earned_coins:,}{crafted_tag} | +⭐ {earned_xp:,} XP | +{drop_qty}x {biome_drop.title()}{level_msg}",
-            ephemeral=False,
-        )
-
-
-async def setup(bot):
-    await bot.add_cog(RpgCog(bot))
+        await ctx.send(embed=embed, view=view)
