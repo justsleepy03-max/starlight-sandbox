@@ -642,7 +642,7 @@ def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
         if amount <= 0:
             return False, "❌ You don't have any coins in your bank to withdraw!", None
         if amount > bank:
-            return False, f"❌ You only have **🪙 {bank:,}** coins in your bank!", None
+ return False, f"❌ You only have **🪙 {bank:,}** coins in your bank!", None
 
         p["bank"] = bank - amount
         p["wallet"] = wallet + amount
@@ -660,7 +660,6 @@ def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
             last_daily_ts = float(last_daily)
         except (TypeError, ValueError):
             last_daily_ts = 0.0
-
         elapsed = now - last_daily_ts
         if elapsed < DAILY_COOLDOWN_SECONDS:
             remaining = int(DAILY_COOLDOWN_SECONDS - elapsed)
