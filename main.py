@@ -13,7 +13,11 @@ intents.message_content = True
 class StarlightBot(commands.Bot):
 
   def __init__(self):
-    super().__init__(command_prefix="!", intents=intents)
+    super().__init__(
+        command_prefix=commands.when_mentioned_or("v!", "V!"),
+        intents=intents,
+        case_insensitive=True,
+    )
     self._has_printed_ready = False
 
   async def setup_hook(self):
