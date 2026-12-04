@@ -397,7 +397,7 @@ class EconomyView(discord.ui.View):
     def __init__(self, cog, user_id: str):
         super().__init__(timeout=180)
         self.cog = cog
-        self.user_id = user_id
+       self.user_id = user_id
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
@@ -420,6 +420,7 @@ class EconomyView(discord.ui.View):
     @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, custom_id="econ_withdraw")
     async def withdraw_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(EconomyAmountModal(self.cog, self.user_id, "withdraw", self))
+
 
 class HelpView(discord.ui.View):
     def __init__(self, cog, user_id):
@@ -481,13 +482,13 @@ class RpgCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-def _sync_unlocked_area(self, p: dict) -> int:
+    def _sync_unlocked_area(self, p: dict) -> int:
         level = int(p.get("level", 1))
         unlocked = int(p.get("unlocked_area", p.get("area", 1)))
         eligible = 1
         for area_id, req_level in AREA_LEVEL_REQUIREMENTS.items():
             if level >= req_level:
-             eligible = area_id
+                eligible = area_id
         if eligible > unlocked:
             unlocked = eligible
         p["unlocked_area"] = unlocked
