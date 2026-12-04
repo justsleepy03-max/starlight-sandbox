@@ -787,3 +787,6 @@ class RpgCog(commands.Cog):
         )
         view = RPGActionView(self, uid)
         await ctx.send(embed=embed, view=view)
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(RPGCog(bot))
