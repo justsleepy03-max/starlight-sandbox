@@ -58,7 +58,6 @@ def load_pets_data():
     except json.JSONDecodeError:
         return {}
 
-
 def get_cooldown_multiplier(user_id):
     """Checks user's active pet and returns cooldown multiplier (e.g. 0.90 for -10%)."""
     data = load_pets_data()
@@ -75,6 +74,7 @@ def get_cooldown_multiplier(user_id):
         return 0.99  # -1% cooldown
 
     return 1.0
+
 
 QUEST_POOL = [
     {"id": "hunt_monsters", "title": "Monster Slayer", "desc": "Hunt 5 times in the wild", "target": 5, "type": "hunt", "reward_coins": 500, "reward_xp": 500, "min_area": 1},
@@ -125,6 +125,7 @@ AREA_LEVEL_REQUIREMENTS = {
 }
 
 
+# --- INTERACTIVE VIEWS & MODALS ---
 class GearSelect(discord.ui.Select):
     def __init__(self, cog, user_id: str, slot: str, current_tier: int):
         self.cog = cog
@@ -151,7 +152,7 @@ class GearSelect(discord.ui.Select):
                 )
             )
 
-        placeholder = (
+placeholder = (
             "Choose a sword/weapon tier to equip..."
             if slot == "weapon"
             else "Choose an armor tier to equip..."
@@ -203,6 +204,7 @@ class GearSelect(discord.ui.Select):
 
         await interaction.response.edit_message(content=msg, view=None)
 
+
 class GearSelectView(discord.ui.View):
     def __init__(self, cog, user_id: str, slot: str, current_tier: int):
         super().__init__(timeout=120)
@@ -234,7 +236,7 @@ class RPGActionView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="⚔️ Hunt", style=discord.ButtonStyle.danger, custom_id="rpg_hunt")
+@discord.ui.button(label="⚔️ Hunt", style=discord.ButtonStyle.danger, custom_id="rpg_hunt")
     async def hunt_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.cog.execute_hunt(interaction)
 
@@ -261,7 +263,7 @@ class RPGActionView(discord.ui.View):
             ephemeral=True,
         )
 
-@discord.ui.button(label="🛡️ Armor", style=discord.ButtonStyle.secondary, custom_id="rpg_equip_armor")
+    @discord.ui.button(label="🛡️ Armor", style=discord.ButtonStyle.secondary, custom_id="rpg_equip_armor")
     async def equip_armor_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         p = get_player(self.user_id)
         current_tier = int(p.get("armor_tier", 1)) if isinstance(p, dict) else 1
@@ -271,7 +273,6 @@ class RPGActionView(discord.ui.View):
             view=view,
             ephemeral=True,
         )
-
 
 class AreaSelect(discord.ui.Select):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
@@ -301,7 +302,7 @@ class AreaSelect(discord.ui.Select):
             custom_id="area_travel_select",
         )
 
-    async def callback(self, interaction: discord.Interaction):
+async def callback(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
                 "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
@@ -321,7 +322,7 @@ class AreaSelect(discord.ui.Select):
             )
             return
 
-p["area"] = chosen_area
+        p["area"] = chosen_area
         update_player(self.user_id, p)
 
         embed = self.cog.build_area_embed(p, unlocked)
@@ -351,7 +352,6 @@ class AreaTravelView(discord.ui.View):
             )
             return False
         return True
-
 
 class EconomyAmountModal(discord.ui.Modal):
     def __init__(self, cog, user_id: str, action: str, source_view: "EconomyView"):
@@ -420,7 +420,6 @@ class EconomyView(discord.ui.View):
     async def withdraw_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(EconomyAmountModal(self.cog, self.user_id, "withdraw", self))
 
-
 class HelpView(discord.ui.View):
     def __init__(self, cog, user_id):
         super().__init__(timeout=120)
@@ -481,7 +480,7 @@ class RpgCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    def _sync_unlocked_area(self, p: dict) -> int:
+def _sync_unlocked_area(self, p: dict) -> int:
         level = int(p.get("level", 1))
         unlocked = int(p.get("unlocked_area", p.get("area", 1)))
         eligible = 1
@@ -577,7 +576,7 @@ class RpgCog(commands.Cog):
         armor_tier = p.get("armor_tier", 1)
         armor_def = ARMORS.get(armor_tier, {}).get("def", 0)
 
-        if encounter_type == "boss":
+if encounter_type == "boss":
             raw_dmg = random.randint(20, 35) * area
             mitigated = raw_dmg - int(armor_def * 0.6)
             return max(5, mitigated)
@@ -626,7 +625,7 @@ class RpgCog(commands.Cog):
         update_player(uid, p)
         return True, f"🏦 Deposited **🪙 {amount:,}** coins into your bank!", self.build_balance_embed(uid, display_name)
 
-    def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
+def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
         p = get_player(uid)
         wallet = p.get("wallet", 0)
         bank = p.get("bank", 0)
@@ -705,7 +704,7 @@ class RpgCog(commands.Cog):
                     inv[item_key.lower()] = inv.get(item_key.lower(), 0) + qty
                     granted_count += 1
 
-        claimed = p.setdefault("claimed_beta_bundles", [])
+claimed = p.setdefault("claimed_beta_bundles", [])
         if bundle_name not in claimed:
             claimed.append(bundle_name)
 
@@ -763,7 +762,7 @@ class RpgCog(commands.Cog):
         wallet = int(p.get("wallet", 0))
         bank = int(p.get("bank", 0))
 
-        embed = discord.Embed(title=f"✨ {ctx.author.display_name}'s RPG Profile", color=discord.Color.blurple())
+embed = discord.Embed(title=f"✨ {ctx.author.display_name}'s RPG Profile", color=discord.Color.blurple())
         embed.add_field(
             name="Stats",
             value=(
