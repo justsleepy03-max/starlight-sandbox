@@ -331,6 +331,7 @@ async def callback(self, interaction: discord.Interaction):
 
         await interaction.response.defer()
 
+     try:
         embed = self.cog.build_area_embed(p, unlocked)
         new_view = AreaTravelView(self.cog, self.user_id, chosen_area, unlocked)
         biome_name = AREA_BIOMES.get(chosen_area, {}).get("name", "Unknown Biome")
@@ -339,9 +340,11 @@ async def callback(self, interaction: discord.Interaction):
 
         await interaction.edit_original_response(embed=embed, view=new_view)
         await interaction.followup.send(
-            f"🧭 Traveled to **Area {chosen_area} — {biome_name}**!{unlock_line}",
+            f"🧭 Traveled to **Area {chosen_area} – {biome_name}**!{unlock_line}",
             ephemeral=True,
         )
+    except Exception as e:
+        print(f"[AreaSelect error] {type(e).__name__}: {e}", flush=True)
 
 class AreaTravelView(discord.ui.View):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
