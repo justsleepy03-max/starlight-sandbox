@@ -152,12 +152,12 @@ class GearSelect(discord.ui.Select):
                 )
             )
 
-placeholder = (
+        placeholder = (
             "Choose a sword/weapon tier to equip..."
             if slot == "weapon"
             else "Choose an armor tier to equip..."
         )
-  super().__init__(
+        super().__init__(
             placeholder=placeholder,
             min_values=1,
             max_values=1,
