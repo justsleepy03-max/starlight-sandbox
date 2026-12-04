@@ -487,7 +487,7 @@ def _sync_unlocked_area(self, p: dict) -> int:
         eligible = 1
         for area_id, req_level in AREA_LEVEL_REQUIREMENTS.items():
             if level >= req_level:
-                eligible = area_id
+              eligible = area_id
         if eligible > unlocked:
             unlocked = eligible
         p["unlocked_area"] = unlocked
