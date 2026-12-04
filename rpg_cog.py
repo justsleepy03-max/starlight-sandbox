@@ -278,18 +278,24 @@ class RPGActionView(discord.ui.View):
 class AreaSelect(discord.ui.Select):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
         self.cog = cog
-        self.user_id = user_id
+        self.user_id = str(user_id)
 
+        max_unlocked = max(1, int(unlocked_area or 1))
         options = []
-        for a_id in range(1, unlocked_area + 1):
-            b_name = AREA_BIOMES.get(a_id, {}).get("name", "Unknown")
+        for a_id in range(1, max_unlocked + 1):
+            b_name = AREA_BIOMES.get(a_id, {}).get("name", f"Area {a_id}")
             req_lvl = AREA_LEVEL_REQUIREMENTS.get(a_id, 1)
             is_current = a_id == current_area
+            desc = (
+                f"Current location (Lv. {req_lvl}+)"
+                if is_current
+                else f"Travel to {b_name} (Lv. {req_lvl}+)"
+            )[:100]
             options.append(
                 discord.SelectOption(
-                    label=f"Area {a_id}: {b_name}",
+                    label=f"Area {a_id}: {b_name}"[:100],
                     value=str(a_id),
-                    description=f"Current location (Lv. {req_lvl}+)" if is_current else f"Travel to {b_name} (Lv. {req_lvl}+)",
+                    description=desc,
                     emoji="📍" if is_current else "🧭",
                     default=is_current,
                 )
@@ -299,34 +305,36 @@ class AreaSelect(discord.ui.Select):
             placeholder="Select an unlocked area to travel to...",
             min_values=1,
             max_values=1,
-            options=options,
-            custom_id="area_travel_select",
+            options=options[:25],
         )
 
-def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
-        ...
+    async def callback(self, interaction: discord.Interaction):
+        if str(interaction.user.id) != self.user_id:
+            await interaction.response.send_message(
+                "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
+                ephemeral=True,
+            )
+            return
 
-async def callback(self, interaction: discord.Interaction):
-            if str(interaction.user.id) != self.user_id:
-                await interaction.response.send_message(
-                    "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
-                    ephemeral=True,
+        await interaction.response.defer()
+
+        try:
+            chosen_area = int(self.values[0])
+            p = get_player(self.user_id)
+            if not isinstance(p, dict):
+                await interaction.followup.send(
+                    "❌ Could not load your player profile.", ephemeral=True
                 )
                 return
 
-            chosen_area = int(self.values[0])
-            p = get_player(self.user_id)
             unlocked = self.cog._sync_unlocked_area(p)
-
             if chosen_area > unlocked:
                 req_lvl = AREA_LEVEL_REQUIREMENTS.get(chosen_area, 1)
-                await interaction.response.send_message(
+                await interaction.followup.send(
                     f"🔒 **Area {chosen_area}** is locked! Reach **Level {req_lvl}** first.",
                     ephemeral=True,
                 )
                 return
-
-            await interaction.response.defer()
 
             p["area"] = chosen_area
             update_player(self.user_id, p)
@@ -342,12 +350,18 @@ async def callback(self, interaction: discord.Interaction):
                 f"🧭 Traveled to **Area {chosen_area} – {biome_name}**!{unlock_line}",
                 ephemeral=True,
             )
-            return
-          
+        except Exception as exc:
+            print(f"[AreaSelect.callback error] {type(exc).__name__}: {exc}")
+            await interaction.followup.send(
+                "⚠️ Something went wrong while traveling. Check the bot logs for details.",
+                ephemeral=True,
+            )
+
+
 class AreaTravelView(discord.ui.View):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
         super().__init__(timeout=900)
-        self.user_id = user_id
+        self.user_id = str(user_id)
         self.add_item(AreaSelect(cog, user_id, current_area, unlocked_area))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
