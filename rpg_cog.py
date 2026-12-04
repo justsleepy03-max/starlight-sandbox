@@ -342,7 +342,7 @@ p["area"] = chosen_area
 
 class AreaTravelView(discord.ui.View):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
-        super().__init__(timeout=180)
+        super().__init__(timeout=900)
         self.user_id = user_id
         self.add_item(AreaSelect(cog, user_id, current_area, unlocked_area))
 
