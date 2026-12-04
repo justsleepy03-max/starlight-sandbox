@@ -597,7 +597,7 @@ class RpgCog(commands.Cog):
         embed = discord.Embed(title=f"🪙 {display_name}'s Economy Hub", color=discord.Color.gold())
         embed.add_field(
             name="Balances",
-            value=f"🪙 **Wallet:** {wallet:,} coins\n🏛️ **Bank:** {bank:,} coins\n💎 **Total:** {wallet + bank:,} coins",
+  value=f"🪙 **Wallet:** {wallet:,} coins\n🏛️ **Bank:** {bank:,} coins\n💎 **Total:** {wallet + bank:,} coins",
             inline=False,
         )
         embed.set_footer(text="Use the buttons below to refresh balance, deposit, or withdraw.")
@@ -626,8 +626,8 @@ class RpgCog(commands.Cog):
         update_player(uid, p)
         return True, f"🏦 Deposited **🪙 {amount:,}** coins into your bank!", self.build_balance_embed(uid, display_name)
 
-def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
-p = get_player(uid)
+    def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
+        p = get_player(uid)
         wallet = p.get("wallet", 0)
         bank = p.get("bank", 0)
 
@@ -657,7 +657,7 @@ p = get_player(uid)
         last_daily = p.get("last_daily", 0)
 
         try:
-last_daily_ts = float(last_daily)
+            last_daily_ts = float(last_daily)
         except (TypeError, ValueError):
             last_daily_ts = 0.0
         elapsed = now - last_daily_ts
