@@ -303,6 +303,9 @@ class AreaSelect(discord.ui.Select):
             custom_id="area_travel_select",
         )
 
+def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
+        ...
+
 async def callback(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.user_id:
             await interaction.response.send_message(
