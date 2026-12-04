@@ -339,7 +339,7 @@ def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> flo
         multiplier *= 1.02
     elif pet_name == "Nebula Dragon":
         multiplier *= 1.25
-340- end
+
    elif unlocked and pet_name == "Glacifin":
         multiplier *= 1.05
     elif unlocked and pet_name == "Aegisdrake":
