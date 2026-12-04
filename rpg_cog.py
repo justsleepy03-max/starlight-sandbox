@@ -343,25 +343,7 @@ async def callback(self, interaction: discord.Interaction):
                 ephemeral=True,
             )
             return
-
-        await interaction.response.defer()
-
-            p["area"] = chosen_area
-            update_player(self.user_id, p)
-
-            embed = self.cog.build_area_embed(p, unlocked)
-            new_view = AreaTravelView(self.cog, self.user_id, chosen_area, unlocked)
-            biome_name = AREA_BIOMES.get(chosen_area, {}).get("name", "Unknown Biome")
-            unlock_info = AREA_UNLOCKS.get(chosen_area, "")
-            unlock_line = f"\n🔓 *Unlocks:* {unlock_info}" if unlock_info else ""
-
-            await interaction.edit_original_response(embed=embed, view=new_view)
-            await interaction.followup.send(
-                f"🧭 Traveled to **Area {chosen_area} – {biome_name}**!{unlock_line}",
-                ephemeral=True,
-            )
           
-
 class AreaTravelView(discord.ui.View):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
         super().__init__(timeout=900)
