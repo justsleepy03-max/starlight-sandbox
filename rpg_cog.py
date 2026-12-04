@@ -397,7 +397,7 @@ class EconomyView(discord.ui.View):
     def __init__(self, cog, user_id: str):
         super().__init__(timeout=180)
         self.cog = cog
-       self.user_id = user_id
+self.user_id = user_id
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if str(interaction.user.id) != self.user_id:
