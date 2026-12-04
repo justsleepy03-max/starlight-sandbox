@@ -328,7 +328,6 @@ def _get_expedition_speed_multiplier(pet_name: str | None, unlocked: bool) -> fl
         return 0.92
     return 1.0
 
-
 def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> float:
     if not pet_name:
         return 1.0
@@ -339,13 +338,11 @@ def _get_expedition_coin_multiplier(pet_name: str | None, unlocked: bool) -> flo
         multiplier *= 1.02
     elif pet_name == "Nebula Dragon":
         multiplier *= 1.25
-
-   elif unlocked and pet_name == "Glacifin":
+    elif unlocked and pet_name == "Glacifin":
         multiplier *= 1.05
     elif unlocked and pet_name == "Aegisdrake":
         multiplier *= 1.15
     return multiplier
-
 
 def _pick_from_pool(candidates: list[str], unlocked: bool) -> str:
     if not unlocked:
