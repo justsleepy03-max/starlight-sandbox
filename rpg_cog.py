@@ -326,8 +326,8 @@ async def callback(self, interaction: discord.Interaction):
             )
             return
 
-        p["area"] = chosen_area
-        update_player(self.user_id, p)
+            p["area"] = chosen_area
+            update_player(self.user_id, p)
 
             await interaction.response.defer()
 
