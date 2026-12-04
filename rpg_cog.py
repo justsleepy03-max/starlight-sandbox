@@ -307,21 +307,39 @@ def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
         ...
 
 async def callback(self, interaction: discord.Interaction):
-        if str(interaction.user.id) != self.user_id:
-            await interaction.response.send_message(
-                "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
-                ephemeral=True,
-            )
-            return
+            if str(interaction.user.id) != self.user_id:
+                await interaction.response.send_message(
+                    "❌ This travel menu doesn't belong to you! Use `v!area` to open your own.",
+                    ephemeral=True,
+                )
+                return
 
-    chosen_area = int(self.values[0])
-    p = get_player(self.user_id)
-    unlocked = self.cog._sync_unlocked_area(p)
+            chosen_area = int(self.values[0])
+            p = get_player(self.user_id)
+            unlocked = self.cog._sync_unlocked_area(p)
 
-    if chosen_area > unlocked:
-            req_lvl = AREA_LEVEL_REQUIREMENTS.get(chosen_area, 1)
-            await interaction.response.send_message(
-                f"🔒 **Area {chosen_area}** is locked! Reach **Level {req_lvl}** first.",
+            if chosen_area > unlocked:
+                req_lvl = AREA_LEVEL_REQUIREMENTS.get(chosen_area, 1)
+                await interaction.response.send_message(
+                    f"🔒 **Area {chosen_area}** is locked! Reach **Level {req_lvl}** first.",
+                    ephemeral=True,
+                )
+                return
+
+            await interaction.response.defer()
+
+            p["area"] = chosen_area
+            update_player(self.user_id, p)
+
+            embed = self.cog.build_area_embed(p, unlocked)
+            new_view = AreaTravelView(self.cog, self.user_id, chosen_area, unlocked)
+            biome_name = AREA_BIOMES.get(chosen_area, {}).get("name", "Unknown Biome")
+            unlock_info = AREA_UNLOCKS.get(chosen_area, "")
+            unlock_line = f"\n🔓 *Unlocks:* {unlock_info}" if unlock_info else ""
+
+            await interaction.edit_original_response(embed=embed, view=new_view)
+            await interaction.followup.send(
+                f"🧭 Traveled to **Area {chosen_area} – {biome_name}**!{unlock_line}",
                 ephemeral=True,
             )
             return
