@@ -597,7 +597,7 @@ class RpgCog(commands.Cog):
         embed = discord.Embed(title=f"🪙 {display_name}'s Economy Hub", color=discord.Color.gold())
         embed.add_field(
             name="Balances",
-  value=f"🪙 **Wallet:** {wallet:,} coins\n🏛️ **Bank:** {bank:,} coins\n💎 **Total:** {wallet + bank:,} coins",
+ value=f"🪙 **Wallet:** {wallet:,} coins\n🏛️ **Bank:** {bank:,} coins\n💎 **Total:** {wallet + bank:,} coins",
             inline=False,
         )
         embed.set_footer(text="Use the buttons below to refresh balance, deposit, or withdraw.")
@@ -697,7 +697,7 @@ class RpgCog(commands.Cog):
         if coins > 0:
             p["wallet"] = p.get("wallet", 0) + coins
 
-granted_count = 0
+        granted_count = 0
         if include_pack:
             for item_key, qty in BETA_BUNDLE_ITEMS.items():
                 if qty > 0:
