@@ -657,7 +657,7 @@ def perform_withdraw(self, uid: str, raw_amount: str, display_name: str):
         last_daily = p.get("last_daily", 0)
 
         try:
-            last_daily_ts = float(last_daily)
+last_daily_ts = float(last_daily)
         except (TypeError, ValueError):
             last_daily_ts = 0.0
         elapsed = now - last_daily_ts
