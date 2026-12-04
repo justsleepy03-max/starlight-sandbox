@@ -318,7 +318,7 @@ async def callback(self, interaction: discord.Interaction):
     p = get_player(self.user_id)
     unlocked = self.cog._sync_unlocked_area(p)
 
-if chosen_area > unlocked:
+    if chosen_area > unlocked:
             req_lvl = AREA_LEVEL_REQUIREMENTS.get(chosen_area, 1)
             await interaction.response.send_message(
                 f"🔒 **Area {chosen_area}** is locked! Reach **Level {req_lvl}** first.",
