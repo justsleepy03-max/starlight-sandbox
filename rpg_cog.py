@@ -236,7 +236,7 @@ class RPGActionView(discord.ui.View):
             return False
         return True
 
-@discord.ui.button(label="⚔️ Hunt", style=discord.ButtonStyle.danger, custom_id="rpg_hunt")
+    @discord.ui.button(label="⚔️ Hunt", style=discord.ButtonStyle.danger, custom_id="rpg_hunt")
     async def hunt_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.cog.execute_hunt(interaction)
 
@@ -273,6 +273,7 @@ class RPGActionView(discord.ui.View):
             view=view,
             ephemeral=True,
         )
+
 
 class AreaSelect(discord.ui.Select):
     def __init__(self, cog, user_id: str, current_area: int, unlocked_area: int):
