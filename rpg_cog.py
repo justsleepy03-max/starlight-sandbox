@@ -828,28 +828,6 @@ class RpgCog(commands.Cog):
         view = AreaTravelView(self, uid, current_area, unlocked)
         await ctx.send(embed=embed, view=view)
 
-    @commands.command(name="area", aliases=["areas", "travel"])
-    async def area(self, ctx: commands.Context):
-        uid = str(ctx.author.id)
-        p = get_player(uid)
-        if not isinstance(p, dict) or not p:
-            await ctx.send("❌ No RPG profile found yet. Try running a starter command like `v!daily` or `v!hunt` first.")
-            return
-
-        current_area = int(p.get("area", 1))
-        unlocked = int(p.get("unlocked_area", current_area))
-
-        if hasattr(self, "_sync_unlocked_area"):
-            new_unlocked = int(self._sync_unlocked_area(p))
-            if new_unlocked != unlocked:
-                unlocked = new_unlocked
-                p["unlocked_area"] = unlocked
-                update_player(uid, p)
-
-        embed = self.build_area_embed(p, unlocked)
-        view = AreaTravelView(self, uid, current_area, unlocked)
-        await ctx.send(embed=embed, view=view)
-
     @commands.command(name="adventure", aliases=["adv", "explore"])
     async def adventure(self, ctx: commands.Context):
         uid = str(ctx.author.id)
@@ -864,6 +842,73 @@ class RpgCog(commands.Cog):
             f"🧭 You are currently in **Area {current_area} ({biome_name})**. "
             f"Use `v!area` to open the travel menu, or use your area actions/commands to explore!"
         )
-        
+
+    def _run_hunt_logic(self, uid: str, display_name: str):
+        p = get_player(uid)
+        if not isinstance(p, dict):
+            p = {}
+
+        now = time.time()
+        last_hunt = float(p.get("last_hunt", 0) or 0)
+        cooldown = 30.0
+        if hasattr(self, "_get_cooldown_multiplier"):
+            cooldown *= float(self._get_cooldown_multiplier(p))
+
+        elapsed = now - last_hunt
+        if elapsed < cooldown:
+            remaining = max(1, int(cooldown - elapsed))
+            return False, f"⏳ You need to rest before hunting again! Try again in **{remaining}s**."
+
+        max_hp = int(p.get("max_hp", 100))
+        hp = int(p.get("hp", max_hp))
+        if hp <= 10:
+            return False, f"❤️ Your HP is too low (**{hp}/{max_hp}**)! Heal up before going on a hunt."
+
+        area = int(p.get("area", 1))
+        biome_info = AREA_BIOMES.get(area, {"name": "Whispering Woods", "drop": "soft bark"})
+        biome_name = biome_info.get("name", "Unknown Biome")
+        drop_item = biome_info.get("drop", "soft bark").lower()
+
+        sword_tier = int(p.get("sword_tier", 1))
+        armor_tier = int(p.get("armor_tier", 1))
+
+        coins_earned = random.randint(25, 60) * area + (sword_tier * 10)
+        xp_earned = random.randint(20, 45) * area
+        raw_damage = random.randint(5, 14) + (area * 3)
+        damage_taken = max(1, raw_damage - (armor_tier * 2))
+
+        p["last_hunt"] = now
+        p["hp"] = max(1, hp - damage_taken)
+        p["wallet"] = int(p.get("wallet", 0)) + coins_earned
+        p["xp"] = int(p.get("xp", 0)) + xp_earned
+
+        inv = p.setdefault("inventory", {})
+        drop_msg = ""
+        if random.random() < 0.65:
+            inv[drop_item] = inv.get(drop_item, 0) + 1
+            drop_msg = f"\n📦 **Loot:** +1x **{drop_item.title()}**"
+
+        level_msg = self._check_level_up(p) if hasattr(self, "_check_level_up") else ""
+        update_player(uid, p)
+
+        return True, (
+            f"⚔️ **{display_name}** hunted in **Area {area} ({biome_name})**!\n"
+            f"🪙 **Coins:** +{coins_earned:,} • ⭐ **XP:** +{xp_earned:,}\n"
+            f"❤️ **HP:** {p['hp']}/{max_hp} (`-{damage_taken}` DMG)"
+            f"{drop_msg}{level_msg}"
+        )
+
+    async def execute_hunt(self, interaction: discord.Interaction):
+        uid = str(interaction.user.id)
+        _, msg = self._run_hunt_logic(uid, interaction.user.display_name)
+        await interaction.response.send_message(msg)
+
+    @commands.command(name="hunt")
+    async def hunt(self, ctx: commands.Context):
+        uid = str(ctx.author.id)
+        _, msg = self._run_hunt_logic(uid, ctx.author.display_name)
+        await ctx.send(msg)
+
+
 async def setup(bot: commands.Bot):
     await bot.add_cog(RpgCog(bot))
